@@ -1,0 +1,529 @@
+{
+  "users": [
+    {
+      "id": "usr_abhishek_101",
+      "name": "Abhishek Kumar Meena",
+      "email": "abhishek@neobank.com",
+      "accountNumber": "NB-8829-4102",
+      "balance": 14250,
+      "cadenceProfile": "Adaptive Profiling Active (Observing & Learning User Cadence)",
+      "accountType": "Personal Checking",
+      "enrolled": false
+    },
+    {
+      "id": "usr_akashdeep_202",
+      "name": "Akashdeep Singh",
+      "email": "akashdeep@neobank.com",
+      "accountNumber": "NB-3190-7741",
+      "balance": 18900.5,
+      "cadenceProfile": "Adaptive Profiling Active (Observing & Learning User Cadence)",
+      "accountType": "Personal Savings",
+      "enrolled": false
+    },
+    {
+      "id": "usr_aditi_303",
+      "name": "Aditi Rani",
+      "email": "aditi@neobank.com",
+      "accountNumber": "NB-5541-9920",
+      "balance": 22400,
+      "cadenceProfile": "Adaptive Profiling Active (Observing & Learning User Cadence)",
+      "accountType": "Premier Checking",
+      "enrolled": false
+    },
+    {
+      "id": "usr_aadya_404",
+      "name": "Aadya Chaubey",
+      "email": "aadya@neobank.com",
+      "accountNumber": "NB-6712-3388",
+      "balance": 31500,
+      "cadenceProfile": "Adaptive Profiling Active (Observing & Learning User Cadence)",
+      "accountType": "Investment Trading Account",
+      "enrolled": false
+    },
+    {
+      "id": "usr_marcus_505",
+      "name": "Marcus Vance",
+      "email": "marcus.vance@neobank.com",
+      "accountNumber": "NB-1204-8833",
+      "balance": 45000,
+      "cadenceProfile": "Adaptive Profiling Active (Observing & Learning User Cadence)",
+      "accountType": "Senior Golden Checking",
+      "enrolled": false
+    },
+    {
+      "id": "usr_corporate_707",
+      "name": "Nexus Global Treasury",
+      "email": "treasury@nexusglobal.com",
+      "accountNumber": "NB-9900-CORP",
+      "balance": 250000,
+      "cadenceProfile": "Adaptive Profiling Active (Observing & Learning User Cadence)",
+      "accountType": "Commercial Treasury Ledger",
+      "enrolled": false
+    },
+    {
+      "id": "usr_elena_606",
+      "name": "Elena Rostova",
+      "email": "elena.rostova@neobank.com",
+      "accountNumber": "NB-7789-0012",
+      "balance": 5000,
+      "cadenceProfile": "Adaptive Profiling Active (Observing & Learning User Cadence)",
+      "accountType": "Basic Student Account",
+      "enrolled": false
+    },
+    {
+      "id": "usr_alice_101",
+      "name": "Alice (Automated Test Runner)",
+      "email": "alice.test@neobank.com",
+      "accountNumber": "NB-0001-TEST",
+      "balance": 14250,
+      "cadenceProfile": "Adaptive Profiling Active (Observing & Learning User Cadence)",
+      "accountType": "Test Automation Account",
+      "enrolled": false
+    },
+    {
+      "id": "usr_bob_202",
+      "name": "Bob (Automated Test Runner)",
+      "email": "bob.test@neobank.com",
+      "accountNumber": "NB-0002-TEST",
+      "balance": 18900.5,
+      "cadenceProfile": "Adaptive Profiling Active (Observing & Learning User Cadence)",
+      "accountType": "Test Automation Account",
+      "enrolled": false
+    }
+  ],
+  "sessions": {
+    "sess_mvpc7k8d_yma7d": {
+      "sessionId": "sess_mvpc7k8d_yma7d",
+      "userId": "usr_alice_101",
+      "userName": "Alice (Automated Test Runner)",
+      "createdAt": 1793024025133,
+      "lastSeen": 1793024025189,
+      "riskScore": 0.92,
+      "tier": "high",
+      "action": "block",
+      "riskStatus": "BLOCKED",
+      "lastMetrics": {
+        "keystrokeCount": 12,
+        "dwellTimeMean": 50,
+        "dwellTimeStd": 0.4,
+        "flightTimeMean": 100,
+        "flightTimeStd": 0.6,
+        "mouseAvgVelocity": 1.2,
+        "mouseStraightness": 0.99,
+        "mouseJitter": 0.01
+      },
+      "telemetryCount": 3,
+      "stepUpAttempts": 0,
+      "modalityScores": {
+        "keystroke": 0.155,
+        "mouse": 0.44,
+        "botRisk": 0.95
+      },
+      "shapFactors": [
+        {
+          "feature": "Synthetic Replay / Bot Injection",
+          "observed": "Dwell std=0.4ms, Flight std=0.6ms",
+          "baseline": "Human jitter > 5.0ms",
+          "zScore": 4.5,
+          "contribution": 0.85,
+          "desc": "Unnaturally zero timing jitter detected — high confidence bot/macro playback"
+        },
+        {
+          "feature": "Mouse Velocity",
+          "observed": 1.2,
+          "baseline": 0.62,
+          "zScore": 2.32,
+          "contribution": 0.264,
+          "desc": "Pointer velocity delta: +0.580 px/ms vs baseline"
+        },
+        {
+          "feature": "Flight Time (Digraph Timing)",
+          "observed": 100,
+          "baseline": 124,
+          "zScore": 0.53,
+          "contribution": -0.163,
+          "desc": "Flight transition interval -24.0ms vs baseline (124.0ms)"
+        },
+        {
+          "feature": "Dwell Time",
+          "observed": 50,
+          "baseline": 68.5,
+          "zScore": 0.66,
+          "contribution": -0.085,
+          "desc": "Key dwell time -18.5ms vs enrolled baseline (68.5ms)"
+        }
+      ],
+      "reasonCodes": [
+        "BOT_REPLAY_DETECTED",
+        "SYNTHETIC_TIMING_CADENCE"
+      ]
+    },
+    "sess_mvpc7nfu_dse99": {
+      "sessionId": "sess_mvpc7nfu_dse99",
+      "userId": "usr_elena_606",
+      "userName": "Elena Rostova",
+      "createdAt": 1793024029290,
+      "lastSeen": 1793024029403,
+      "riskScore": 0.92,
+      "tier": "high",
+      "action": "block",
+      "riskStatus": "BLOCKED",
+      "lastMetrics": {
+        "keystrokeCount": 20,
+        "dwellTimeMean": 45,
+        "dwellTimeStd": 0.4,
+        "flightTimeMean": 80,
+        "flightTimeStd": 0.8,
+        "mouseAvgVelocity": 0,
+        "mouseStraightness": 1,
+        "mouseJitter": 0
+      },
+      "telemetryCount": 3,
+      "stepUpAttempts": 0,
+      "modalityScores": {
+        "keystroke": 0.89,
+        "mouse": 0.097,
+        "botRisk": 0.95
+      },
+      "shapFactors": [
+        {
+          "feature": "Flight Time (Digraph Timing)",
+          "observed": 80,
+          "baseline": 175.2,
+          "zScore": 6.35,
+          "contribution": 1.872,
+          "desc": "Flight transition interval -95.2ms vs baseline (175.2ms)"
+        },
+        {
+          "feature": "Dwell Time",
+          "observed": 45,
+          "baseline": 92.5,
+          "zScore": 7.92,
+          "contribution": 1.729,
+          "desc": "Key dwell time -47.5ms vs enrolled baseline (92.5ms)"
+        },
+        {
+          "feature": "Synthetic Replay / Bot Injection",
+          "observed": "Dwell std=0.4ms, Flight std=0.8ms",
+          "baseline": "Human jitter > 5.0ms",
+          "zScore": 4.5,
+          "contribution": 0.85,
+          "desc": "Unnaturally zero timing jitter detected — high confidence bot/macro playback"
+        }
+      ],
+      "reasonCodes": [
+        "BOT_REPLAY_DETECTED",
+        "SYNTHETIC_TIMING_CADENCE"
+      ]
+    },
+    "sess_mvpc87f8_e6x3j": {
+      "sessionId": "sess_mvpc87f8_e6x3j",
+      "userId": "usr_abhishek_101",
+      "userName": "Abhishek Kumar Meena",
+      "createdAt": 1793024055188,
+      "lastSeen": 1793024055254,
+      "riskScore": 0.92,
+      "tier": "high",
+      "action": "block",
+      "riskStatus": "BLOCKED",
+      "lastMetrics": {
+        "keystrokeCount": 20,
+        "dwellTimeMean": 40,
+        "dwellTimeStd": 0.3,
+        "flightTimeMean": 80,
+        "flightTimeStd": 0.5,
+        "mouseAvgVelocity": 0,
+        "mouseStraightness": 1,
+        "mouseJitter": 0
+      },
+      "telemetryCount": 3,
+      "stepUpAttempts": 0,
+      "modalityScores": {
+        "keystroke": 0.882,
+        "mouse": 0.097,
+        "botRisk": 0.95
+      },
+      "shapFactors": [
+        {
+          "feature": "Dwell Time",
+          "observed": 40,
+          "baseline": 104,
+          "zScore": 10.66,
+          "contribution": 2.416,
+          "desc": "Key dwell time -64.0ms vs enrolled baseline (104.0ms)"
+        },
+        {
+          "feature": "Flight Time (Digraph Timing)",
+          "observed": 80,
+          "baseline": 139.8,
+          "zScore": 3.99,
+          "contribution": 1.046,
+          "desc": "Flight transition interval -59.8ms vs baseline (139.8ms)"
+        },
+        {
+          "feature": "Synthetic Replay / Bot Injection",
+          "observed": "Dwell std=0.3ms, Flight std=0.5ms",
+          "baseline": "Human jitter > 5.0ms",
+          "zScore": 4.5,
+          "contribution": 0.85,
+          "desc": "Unnaturally zero timing jitter detected — high confidence bot/macro playback"
+        }
+      ],
+      "reasonCodes": [
+        "BOT_REPLAY_DETECTED",
+        "SYNTHETIC_TIMING_CADENCE"
+      ]
+    }
+  },
+  "auditLogs": [
+    {
+      "id": "aud_1793024064247_wg1u",
+      "timestamp": "2026-10-26T14:14:24.247Z",
+      "type": "BALANCE_RESET",
+      "sessionId": "unknown",
+      "userId": "unknown",
+      "riskScore": null,
+      "details": "All user account balances reset to initial starting values."
+    },
+    {
+      "id": "aud_1793024055260_jakf",
+      "timestamp": "2026-10-26T14:14:15.260Z",
+      "type": "TRANSACTION_BLOCKED",
+      "sessionId": "sess_mvpc87f8_e6x3j",
+      "userId": "usr_abhishek_101",
+      "riskScore": 0.92,
+      "details": "High risk transaction of $200.00 blocked. Reason: BOT_REPLAY_DETECTED, SYNTHETIC_TIMING_CADENCE"
+    },
+    {
+      "id": "aud_1793024055256_rtba",
+      "timestamp": "2026-10-26T14:14:15.256Z",
+      "type": "RISK_TIER_HIGH",
+      "sessionId": "sess_mvpc87f8_e6x3j",
+      "userId": "usr_abhishek_101",
+      "riskScore": 0.92,
+      "details": "Behavioral cadence deviation detected (BOT_REPLAY_DETECTED, SYNTHETIC_TIMING_CADENCE)"
+    },
+    {
+      "id": "aud_1793024055249_npbt",
+      "timestamp": "2026-10-26T14:14:15.249Z",
+      "type": "STEP_UP_CHALLENGE",
+      "sessionId": "sess_mvpc87f8_e6x3j",
+      "userId": "usr_abhishek_101",
+      "riskScore": 0.645,
+      "details": "Step-up authentication required for $500.00 transfer (Risk: 64.5%)"
+    },
+    {
+      "id": "aud_1793024055247_q9tk",
+      "timestamp": "2026-10-26T14:14:15.247Z",
+      "type": "RISK_TIER_MEDIUM",
+      "sessionId": "sess_mvpc87f8_e6x3j",
+      "userId": "usr_abhishek_101",
+      "riskScore": 0.645,
+      "details": "Behavioral cadence deviation detected (MODERATE_CADENCE_DEVIATION, ELEVATED_RISK_TIER)"
+    },
+    {
+      "id": "aud_1793024055240_b5u1",
+      "timestamp": "2026-10-26T14:14:15.240Z",
+      "type": "TRANSFER_EXECUTED",
+      "sessionId": "sess_mvpc87f8_e6x3j",
+      "userId": "usr_abhishek_101",
+      "riskScore": 0.13,
+      "details": "Transfer of $100.00 to Jane Doe executed (Risk: 13.0%)"
+    },
+    {
+      "id": "aud_1793024055188_jes1",
+      "timestamp": "2026-10-26T14:14:15.188Z",
+      "type": "SESSION_START",
+      "sessionId": "sess_mvpc87f8_e6x3j",
+      "userId": "usr_abhishek_101",
+      "riskScore": null,
+      "details": "New banking session initiated"
+    },
+    {
+      "id": "aud_1793024043955_6z33",
+      "timestamp": "2026-10-26T14:14:03.955Z",
+      "type": "PROFILE_ENROLLED",
+      "sessionId": "unknown",
+      "userId": "usr_abhishek_101",
+      "riskScore": null,
+      "details": "User behavioral rhythm learned & enrolled (4 batches calibrated)"
+    },
+    {
+      "id": "aud_1793024029405_rrhm",
+      "timestamp": "2026-10-26T14:13:49.405Z",
+      "type": "TRANSACTION_BLOCKED",
+      "sessionId": "sess_mvpc7nfu_dse99",
+      "userId": "usr_elena_606",
+      "riskScore": 0.92,
+      "details": "High risk transaction of $500.00 blocked. Reason: BOT_REPLAY_DETECTED, SYNTHETIC_TIMING_CADENCE"
+    },
+    {
+      "id": "aud_1793024029404_1etn",
+      "timestamp": "2026-10-26T14:13:49.404Z",
+      "type": "RISK_TIER_HIGH",
+      "sessionId": "sess_mvpc7nfu_dse99",
+      "userId": "usr_elena_606",
+      "riskScore": 0.92,
+      "details": "Behavioral cadence deviation detected (BOT_REPLAY_DETECTED, SYNTHETIC_TIMING_CADENCE)"
+    },
+    {
+      "id": "aud_1793024029395_gbob",
+      "timestamp": "2026-10-26T14:13:49.395Z",
+      "type": "STEP_UP_CHALLENGE",
+      "sessionId": "sess_mvpc7nfu_dse99",
+      "userId": "usr_elena_606",
+      "riskScore": 0.507,
+      "details": "Step-up authentication required for $1500.00 transfer (Risk: 50.7%)"
+    },
+    {
+      "id": "aud_1793024029393_u3bx",
+      "timestamp": "2026-10-26T14:13:49.393Z",
+      "type": "RISK_TIER_MEDIUM",
+      "sessionId": "sess_mvpc7nfu_dse99",
+      "userId": "usr_elena_606",
+      "riskScore": 0.507,
+      "details": "Behavioral cadence deviation detected (MODERATE_CADENCE_DEVIATION, ELEVATED_RISK_TIER)"
+    },
+    {
+      "id": "aud_1793024029388_6hxh",
+      "timestamp": "2026-10-26T14:13:49.388Z",
+      "type": "TRANSFER_EXECUTED",
+      "sessionId": "sess_mvpc7nfu_dse99",
+      "userId": "usr_elena_606",
+      "riskScore": 0.197,
+      "details": "Transfer of $85.00 to Campus Bookstore executed (Risk: 19.7%)"
+    },
+    {
+      "id": "aud_1793024029340_9e0s",
+      "timestamp": "2026-10-26T14:13:49.340Z",
+      "type": "PROFILE_ENROLLED",
+      "sessionId": "unknown",
+      "userId": "usr_elena_606",
+      "riskScore": null,
+      "details": "User behavioral rhythm learned & enrolled (3 batches calibrated)"
+    },
+    {
+      "id": "aud_1793024029290_g6nd",
+      "timestamp": "2026-10-26T14:13:49.290Z",
+      "type": "SESSION_START",
+      "sessionId": "sess_mvpc7nfu_dse99",
+      "userId": "usr_elena_606",
+      "riskScore": null,
+      "details": "New banking session initiated"
+    },
+    {
+      "id": "aud_1793024025192_9143",
+      "timestamp": "2026-10-26T14:13:45.192Z",
+      "type": "TRANSACTION_BLOCKED",
+      "sessionId": "sess_mvpc7k8d_yma7d",
+      "userId": "usr_alice_101",
+      "riskScore": 0.92,
+      "details": "High risk transaction of $100.00 blocked. Reason: BOT_REPLAY_DETECTED, SYNTHETIC_TIMING_CADENCE"
+    },
+    {
+      "id": "aud_1793024025190_hvut",
+      "timestamp": "2026-10-26T14:13:45.190Z",
+      "type": "SIMULATED_ATTACK",
+      "sessionId": "sess_mvpc7k8d_yma7d",
+      "userId": "usr_alice_101",
+      "riskScore": 0.92,
+      "details": "Simulated attack [bot_replay]: BLOCK triggered"
+    },
+    {
+      "id": "aud_1793024025181_ijck",
+      "timestamp": "2026-10-26T14:13:45.181Z",
+      "type": "TRANSFER_EXECUTED",
+      "sessionId": "sess_mvpc7k8d_yma7d",
+      "userId": "usr_alice_101",
+      "riskScore": 0.25,
+      "details": "Transfer of $400.00 to External Payee executed (Risk: 25.0%)"
+    },
+    {
+      "id": "aud_1793024025180_n31s",
+      "timestamp": "2026-10-26T14:13:45.180Z",
+      "type": "STEP_UP_SUCCESS",
+      "sessionId": "sess_mvpc7k8d_yma7d",
+      "userId": "usr_alice_101",
+      "riskScore": null,
+      "details": "Out-of-band OTP verification successful"
+    },
+    {
+      "id": "aud_1793024025173_rrpp",
+      "timestamp": "2026-10-26T14:13:45.173Z",
+      "type": "STEP_UP_CHALLENGE",
+      "sessionId": "sess_mvpc7k8d_yma7d",
+      "userId": "usr_alice_101",
+      "riskScore": 0.48,
+      "details": "Step-up authentication required for $400.00 transfer (Risk: 48.0%)"
+    },
+    {
+      "id": "aud_1793024025167_9xil",
+      "timestamp": "2026-10-26T14:13:45.167Z",
+      "type": "SIMULATED_ATTACK",
+      "sessionId": "sess_mvpc7k8d_yma7d",
+      "userId": "usr_alice_101",
+      "riskScore": 0.48,
+      "details": "Simulated attack [slow_pecker]: STEP_UP triggered"
+    },
+    {
+      "id": "aud_1793024025152_ifs2",
+      "timestamp": "2026-10-26T14:13:45.152Z",
+      "type": "TRANSFER_EXECUTED",
+      "sessionId": "sess_mvpc7k8d_yma7d",
+      "userId": "usr_alice_101",
+      "riskScore": 0.076,
+      "details": "Transfer of $250.00 to Vendor Payment Ltd executed (Risk: 7.6%)"
+    },
+    {
+      "id": "aud_1793024025133_9mzn",
+      "timestamp": "2026-10-26T14:13:45.133Z",
+      "type": "SESSION_START",
+      "sessionId": "sess_mvpc7k8d_yma7d",
+      "userId": "usr_alice_101",
+      "riskScore": null,
+      "details": "New banking session initiated"
+    }
+  ],
+  "transfers": [
+    {
+      "id": "tx_1793024055240",
+      "sessionId": "sess_mvpc87f8_e6x3j",
+      "userId": "usr_abhishek_101",
+      "recipient": "Jane Doe",
+      "amount": 100,
+      "note": "Dinner",
+      "timestamp": "2026-10-26T14:14:15.240Z",
+      "riskScore": 0.13
+    },
+    {
+      "id": "tx_1793024029388",
+      "sessionId": "sess_mvpc7nfu_dse99",
+      "userId": "usr_elena_606",
+      "recipient": "Campus Bookstore",
+      "amount": 85,
+      "note": "Semester textbooks",
+      "timestamp": "2026-10-26T14:13:49.388Z",
+      "riskScore": 0.197
+    },
+    {
+      "id": "tx_1793024025181",
+      "sessionId": "sess_mvpc7k8d_yma7d",
+      "userId": "usr_alice_101",
+      "recipient": "External Payee",
+      "amount": 400,
+      "note": "Deferred payment after step-up",
+      "timestamp": "2026-10-26T14:13:45.181Z",
+      "riskScore": 0.25
+    },
+    {
+      "id": "tx_1793024025152",
+      "sessionId": "sess_mvpc7k8d_yma7d",
+      "userId": "usr_alice_101",
+      "recipient": "Vendor Payment Ltd",
+      "amount": 250,
+      "note": "Cloud Hosting Monthly",
+      "timestamp": "2026-10-26T14:13:45.152Z",
+      "riskScore": 0.076
+    }
+  ]
+}

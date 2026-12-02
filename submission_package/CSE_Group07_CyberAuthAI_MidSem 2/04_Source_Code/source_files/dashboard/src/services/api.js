@@ -1,0 +1,96 @@
+/**
+ * CyberAuth AI - Frontend API Service
+ */
+
+const API_BASE = '/api/v1';
+
+export async function getUsers() {
+  const res = await fetch(`${API_BASE}/users`);
+  return res.json();
+}
+
+export async function loginUser(userId) {
+  const res = await fetch(`${API_BASE}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userId })
+  });
+  return res.json();
+}
+
+export async function executeTransfer(transferData) {
+  const res = await fetch(`${API_BASE}/banking/transfer`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(transferData)
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    const error = new Error(data.reason || data.error || 'Transfer failed');
+    error.status = res.status;
+    error.payload = data;
+    throw error;
+  }
+  return data;
+}
+
+export async function verifyStepUp(payload) {
+  const res = await fetch(`${API_BASE}/banking/verify-stepup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    const error = new Error(data.error || 'Verification failed');
+    error.status = res.status;
+    error.payload = data;
+    throw error;
+  }
+  return data;
+}
+
+export async function getSessions() {
+  const res = await fetch(`${API_BASE}/sessions`);
+  return res.json();
+}
+
+export async function getAuditLogs() {
+  const res = await fetch(`${API_BASE}/audit-logs`);
+  return res.json();
+}
+
+export async function getBenchmarkMetrics() {
+  const res = await fetch(`${API_BASE}/metrics/roc-eer`);
+  return res.json();
+}
+
+export async function simulateAttack({ sessionId, impostorType }) {
+  const res = await fetch(`${API_BASE}/simulate/attack`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId, impostorType })
+  });
+  return res.json();
+}
+
+export async function resetBalances() {
+  const res = await fetch(`${API_BASE}/banking/reset-balances`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' }
+  });
+  return res.json();
+}
+
+export async function enrollUser(userId, { samples, resetExisting = false }) {
+  const res = await fetch(`${API_BASE}/users/${userId}/enroll`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ samples, resetExisting })
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to enroll behavioral profile');
+  }
+  return data;
+}

@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>UML Diagrams Specification — CyberAuth AI</title>
+
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 16mm 18mm 16mm;
+    @bottom-right {
+      content: counter(page);
+    }
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #1e293b;
+    line-height: 1.55;
+    font-size: 12.5px;
+  }
+  h1 { font-size: 22px; color: #0f172a; margin-top: 22px; margin-bottom: 10px; border-bottom: 2px solid #0284c7; padding-bottom: 5px; }
+  h2 { font-size: 17px; color: #0369a1; margin-top: 18px; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+  h3 { font-size: 14px; color: #334155; margin-top: 14px; margin-bottom: 6px; }
+  h4 { font-size: 12.5px; color: #475569; margin-top: 10px; margin-bottom: 4px; }
+  p { margin-bottom: 8px; text-align: justify; }
+  ul, ol { margin-top: 4px; margin-bottom: 8px; padding-left: 20px; }
+  li { margin-bottom: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 14px 0; font-size: 11.5px; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background-color: #f1f5f9; color: #0f172a; font-weight: 600; }
+  tr:nth-child(even) { background-color: #f8fafc; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 9999px; font-size: 9.5px; font-weight: 600; text-transform: uppercase; font-family: monospace; }
+  .badge-green { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  .badge-blue { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
+  .badge-amber { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+  .badge-red { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+  .callout { background: #f0fdf4; border-left: 4px solid #16a34a; padding: 9px 12px; margin: 10px 0; border-radius: 0 5px 5px 0; }
+  .callout-info { background: #f0f9ff; border-left: 4px solid #0284c7; padding: 9px 12px; margin: 10px 0; border-radius: 0 5px 5px 0; }
+  .callout-warn { background: #fffbeb; border-left: 4px solid #f59e0b; padding: 9px 12px; margin: 10px 0; border-radius: 0 5px 5px 0; }
+  .code-block { background: #0f172a; color: #f8fafc; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10.5px; padding: 10px 12px; border-radius: 6px; overflow-x: auto; margin: 8px 0; line-height: 1.4; }
+  .formula-box { background: #f8fafc; border: 1px solid #cbd5e1; border-left: 3px solid #0284c7; padding: 8px 12px; margin: 8px 0; font-family: ui-monospace, monospace; font-size: 11px; }
+  .page-break { page-break-after: always; }
+  .cover-page { height: 90vh; display: flex; flex-direction: column; justify-content: space-between; text-align: center; padding: 35px 20px; }
+  .cover-title { font-size: 26px; font-weight: 800; color: #0f172a; line-height: 1.25; margin-top: 30px; }
+  .cover-subtitle { font-size: 15px; color: #0284c7; margin-top: 10px; font-weight: 600; letter-spacing: 0.3px; }
+  .cover-badge { display: inline-block; background: #e0f2fe; color: #0369a1; padding: 5px 14px; border-radius: 18px; font-size: 11px; font-weight: bold; margin-top: 12px; border: 1px solid #bae6fd; }
+  .cover-meta { margin: 35px auto; width: 90%; }
+  .cover-meta table { margin: 0 auto; width: 100%; }
+  .cover-footer { font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+  .diagram-container { width: 100%; text-align: center; margin: 12px 0 16px 0; }
+  .diagram-container img { max-width: 100%; height: auto; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08); }
+  .diagram-caption { font-size: 10.5px; color: #64748b; font-style: italic; margin-top: 5px; text-align: center; }
+</style>
+
+</head>
+<body>
+<div class="cover-page">
+  <div>
+    <div class="cover-badge">UNIFIED MODELING LANGUAGE (UML 2.5) SPECIFICATION</div>
+    <div class="cover-title">UML Diagrams Specification</div>
+    <div class="cover-subtitle">CyberAuth AI: Sequence, Component, Activity &amp; State Models</div>
+    <div style="font-size: 13px; color: #475569; margin-top: 10px;">
+      Formal behavioral sequence interactions, class models, activity pipelines, and state transitions.
+    </div>
+  </div>
+  <div class="cover-meta">
+    
+    <table>
+      <thead>
+        <tr>
+          <th>Team Member</th>
+          <th>Roll Number</th>
+          <th>Primary Specialization / Role</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Akashdeep Singh</strong></td>
+          <td>20243019</td>
+          <td>Machine Learning Risk Engine &amp; Anti-Spoofing Analytics</td>
+        </tr>
+        <tr>
+          <td><strong>Aditi Rani</strong></td>
+          <td>20243013</td>
+          <td>Requirements Engineering, Financial Compliance &amp; UI/UX</td>
+        </tr>
+        <tr>
+          <td><strong>Aadya Chaubey</strong></td>
+          <td>20243562</td>
+          <td>Quality Assurance, Automated Test Harness &amp; Verification</td>
+        </tr>
+        <tr>
+          <td><strong>Abhishek Kumar Meena</strong></td>
+          <td>20243009</td>
+          <td>System Architecture, Client Web SDK &amp; Node.js Gateway</td>
+        </tr>
+      </tbody>
+    </table>
+
+  </div>
+  <div class="cover-footer">
+    <div><strong>Engineering Repository:</strong> <code>cyberauth-ai</code> • Architecture &amp; Design Artifact</div>
+  </div>
+</div>
+
+<div class="page-break"></div>
+
+<h1>1. UML Sequence Diagram: Behavioral Gating &amp; Step-Up Flow</h1>
+<p>
+The sequence diagram below models the complete interaction flow between the User, Client Web SDK, Core API Gateway, Python FastAPI Risk Engine, and SOC Console during low-risk, medium-risk, and high-risk transactions:
+</p>
+
+<div class="diagram-container">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 720" width="100%" height="100%" style="background:#f8fafc; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <defs>
+    <filter id="box-shadow" x="-5%" y="-5%" width="110%" height="110%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.1"/>
+    </filter>
+    <marker id="seq-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#0284c7" />
+    </marker>
+    <marker id="seq-arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#16a34a" />
+    </marker>
+    <marker id="seq-arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#dc2626" />
+    </marker>
+    <marker id="seq-arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#d97706" />
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="50" fill="#0f172a" />
+  <text x="24" y="31" font-size="15" font-weight="700" fill="#ffffff">Sequence Diagram: Continuous Behavioral Verification &amp; Step-Up Flow</text>
+  <rect x="740" y="15" width="200" height="22" rx="11" fill="#0284c7" />
+  <text x="840" y="30" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">TRANSACTION POLICY GATING</text>
+
+  <!-- Lifelines -->
+  <g transform="translate(70, 70)">
+    <rect x="-55" y="0" width="110" height="34" rx="5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" filter="url(#box-shadow)"/>
+    <text x="0" y="21" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle">User / Browser</text>
+    <line x1="0" y1="34" x2="0" y2="610" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 4"/>
+  </g>
+
+  <g transform="translate(260, 70)">
+    <rect x="-55" y="0" width="110" height="34" rx="5" fill="#e0f2fe" stroke="#38bdf8" stroke-width="1.5" filter="url(#box-shadow)"/>
+    <text x="0" y="21" font-size="11" font-weight="700" fill="#0369a1" text-anchor="middle">Client Web SDK</text>
+    <line x1="0" y1="34" x2="0" y2="610" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 4"/>
+  </g>
+
+  <g transform="translate(470, 70)">
+    <rect x="-65" y="0" width="130" height="34" rx="5" fill="#ede9fe" stroke="#a78bfa" stroke-width="1.5" filter="url(#box-shadow)"/>
+    <text x="0" y="21" font-size="11" font-weight="700" fill="#5b21b6" text-anchor="middle">Core API Gateway</text>
+    <line x1="0" y1="34" x2="0" y2="610" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 4"/>
+  </g>
+
+  <g transform="translate(680, 70)">
+    <rect x="-65" y="0" width="130" height="34" rx="5" fill="#d1fae5" stroke="#34d399" stroke-width="1.5" filter="url(#box-shadow)"/>
+    <text x="0" y="21" font-size="11" font-weight="700" fill="#065f46" text-anchor="middle">FastAPI ML Engine</text>
+    <line x1="0" y1="34" x2="0" y2="610" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 4"/>
+  </g>
+
+  <g transform="translate(870, 70)">
+    <rect x="-55" y="0" width="110" height="34" rx="5" fill="#fef3c7" stroke="#fbbf24" stroke-width="1.5" filter="url(#box-shadow)"/>
+    <text x="0" y="21" font-size="11" font-weight="700" fill="#92400e" text-anchor="middle">SOC Dashboard</text>
+    <line x1="0" y1="34" x2="0" y2="610" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 4"/>
+  </g>
+
+  <!-- Steps -->
+  <line x1="70" y1="130" x2="252" y2="130" stroke="#0284c7" stroke-width="1.5" marker-end="url(#seq-arrow)"/>
+  <text x="160" y="123" font-size="9.5" font-weight="600" fill="#0f172a" text-anchor="middle">1. Types transfer memo &amp; navigates form</text>
+
+  <rect x="250" y="145" width="20" height="35" rx="3" fill="#bae6fd" stroke="#0284c7" stroke-width="1"/>
+  <path d="M 270 152 Q 295 152 295 162 Q 295 172 272 172" fill="none" stroke="#0284c7" stroke-width="1.5" marker-end="url(#seq-arrow)"/>
+  <text x="302" y="166" font-size="9" fill="#0369a1">2. Discard pauses &gt; 1800ms; compute dwell/flight</text>
+
+  <line x1="70" y1="200" x2="252" y2="200" stroke="#0284c7" stroke-width="1.5" marker-end="url(#seq-arrow)"/>
+  <text x="160" y="193" font-size="9.5" font-weight="600" fill="#0f172a" text-anchor="middle">3. Clicks "Authorize Wire Transfer"</text>
+
+  <line x1="260" y1="220" x2="462" y2="220" stroke="#0284c7" stroke-width="1.5" marker-end="url(#seq-arrow)"/>
+  <text x="360" y="213" font-size="9.5" font-weight="600" fill="#0f172a" text-anchor="middle">4. POST /api/v1/transfer (Amount + Telemetry)</text>
+
+  <line x1="470" y1="245" x2="672" y2="245" stroke="#0284c7" stroke-width="1.5" marker-end="url(#seq-arrow)"/>
+  <text x="570" y="238" font-size="9.5" font-weight="600" fill="#0f172a" text-anchor="middle">5. POST /api/v1/score (Features vs Baseline)</text>
+
+  <rect x="670" y="258" width="20" height="40" rx="3" fill="#a7f3d0" stroke="#059669" stroke-width="1"/>
+  <path d="M 690 265 Q 720 265 720 278 Q 720 290 692 290" fill="none" stroke="#059669" stroke-width="1.5" marker-end="url(#seq-arrow-green)"/>
+  <text x="726" y="282" font-size="9" fill="#065f46">6. Mahalanobis distance &amp; bot jitter check</text>
+
+  <line x1="680" y1="315" x2="478" y2="315" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="4 2" marker-end="url(#seq-arrow-green)"/>
+  <text x="575" y="308" font-size="9.5" font-weight="600" fill="#166534" text-anchor="middle">7. Return { riskScore, tier, action, reasonCodes }</text>
+
+  <line x1="470" y1="340" x2="862" y2="340" stroke="#d97706" stroke-width="1.5" marker-end="url(#seq-arrow-amber)"/>
+  <text x="670" y="333" font-size="9.5" font-weight="600" fill="#b45309" text-anchor="middle">8. WebSocket Broadcast (Session Risk Update)</text>
+
+  <!-- Decision Frame -->
+  <rect x="30" y="365" width="900" height="315" rx="6" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+  <rect x="30" y="365" width="130" height="24" rx="4" fill="#64748b"/>
+  <text x="40" y="381" font-size="10" font-weight="700" fill="#ffffff">POLICY EVALUATION</text>
+
+  <!-- Branch A -->
+  <rect x="42" y="396" width="876" height="60" rx="4" fill="#f0fdf4" stroke="#86efac" stroke-width="1"/>
+  <text x="54" y="412" font-size="10" font-weight="700" fill="#166534">Branch A: Low Risk (Score &lt; 0.40) — Legitimate User Cadence Verified</text>
+  <line x1="470" y1="432" x2="78" y2="432" stroke="#16a34a" stroke-width="1.5" marker-end="url(#seq-arrow-green)"/>
+  <text x="270" y="426" font-size="9" font-weight="600" fill="#166534" text-anchor="middle">200 OK: Transfer Approved (Frictionless Execution)</text>
+
+  <!-- Branch B -->
+  <rect x="42" y="464" width="876" height="135" rx="4" fill="#fffbeb" stroke="#fde68a" stroke-width="1"/>
+  <text x="54" y="480" font-size="10" font-weight="700" fill="#92400e">Branch B: Medium Risk (0.40 ≤ Score &lt; 0.70) — Behavioral Anomaly Detected</text>
+  
+  <line x1="470" y1="496" x2="78" y2="496" stroke="#d97706" stroke-width="1.5" marker-end="url(#seq-arrow-amber)"/>
+  <text x="270" y="490" font-size="9" font-weight="600" fill="#92400e" text-anchor="middle">202 Accepted: Action STEP_UP — Render Out-of-Band OTP Modal</text>
+
+  <line x1="70" y1="524" x2="462" y2="524" stroke="#0284c7" stroke-width="1.5" marker-end="url(#seq-arrow)"/>
+  <text x="260" y="518" font-size="9" font-weight="600" fill="#0f172a" text-anchor="middle">Submits 6-digit SMS OTP</text>
+
+  <line x1="470" y1="552" x2="78" y2="552" stroke="#16a34a" stroke-width="1.5" marker-end="url(#seq-arrow-green)"/>
+  <text x="270" y="546" font-size="9" font-weight="600" fill="#166534" text-anchor="middle">OTP Valid: Transaction Released &amp; Completed</text>
+
+  <line x1="470" y1="580" x2="672" y2="580" stroke="#059669" stroke-width="1.5" marker-end="url(#seq-arrow-green)"/>
+  <text x="570" y="574" font-size="9" font-weight="600" fill="#065f46" text-anchor="middle">Gated Profile Adaptation: Retrain baseline with verified session data</text>
+
+  <!-- Branch C -->
+  <rect x="42" y="607" width="876" height="60" rx="4" fill="#fef2f2" stroke="#fca5a5" stroke-width="1"/>
+  <text x="54" y="623" font-size="10" font-weight="700" fill="#991b1b">Branch C: High Risk (Score ≥ 0.70) or Bot Detected (σ &lt; 1.8ms)</text>
+  <line x1="470" y1="645" x2="78" y2="645" stroke="#dc2626" stroke-width="1.5" marker-end="url(#seq-arrow-red)"/>
+  <text x="270" y="639" font-size="9" font-weight="600" fill="#b91c1c" text-anchor="middle">403 Forbidden: Transaction Blocked &amp; Session Suspended</text>
+
+</svg>
+  <div class="diagram-caption">Figure 1.1: UML Sequence Diagram of Behavioral Policy Gating and Step-Up Flow</div>
+</div>
+
+<div class="page-break"></div>
+
+<h1>2. UML Activity Diagram: Ingestion &amp; Policy Decision Flow</h1>
+<p>
+The activity diagram specifies the conditional control flow from raw keystroke input to policy resolution:
+</p>
+
+<div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 14px; margin: 12px 0;">
+  <div style="font-family: ui-monospace, monospace; font-size: 11px; line-height: 1.6; color: #0f172a;">
+    ( ● ) User Types into Banking Form<br>
+    &nbsp;&nbsp;│<br>
+    &nbsp;&nbsp;▼<br>
+    [ Capture keydown &amp; keyup timestamps with performance.now() ]<br>
+    &nbsp;&nbsp;│<br>
+    &nbsp;&nbsp;▼<br>
+    &lt; Is input element a credential field (password, PIN, CVV, OTP)? &gt;<br>
+    &nbsp;&nbsp;├── [YES] ──▶ [ Drop event at DOM level; zero capture ] ──▶ ( ◉ )<br>
+    &nbsp;&nbsp;└── [NO]  ──▶ &lt; Is inter-key pause interval &gt; 1800 ms? &gt;<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── [YES] ──▶ [ Discard pause as cognitive thinking gap ]<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── [NO]  ──▶ [ Record dwell and flight intervals in active buffer ]<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;▼<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[ Forward telemetry batch to AI Risk Engine ]<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;▼<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&lt; Is timing jitter standard deviation σ &lt; 1.8 ms? &gt;<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── [YES] ──▶ [ Flag BOT_REPLAY_DETECTED; Risk Score = 0.94 ]<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── [NO]  ──▶ [ Compute Mahalanobis distance D_M vs. baseline ]<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;▼<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&lt; Multi-Modal Composite Risk Tier? &gt;<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── [ Score &lt; 0.40 ] ──▶ ( ALLOW: Approve transfer immediately )<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── [ 0.40 ≤ Score &lt; 0.70 ] ──▶ ( STEP_UP: Issue SMS OTP modal )<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── [ Score ≥ 0.70 ] ──▶ ( BLOCK: Reject with HTTP 403 )
+  </div>
+</div>
+
+<h3>3. UML State Machine: Session Lifecycle</h3>
+<table>
+  <thead>
+    <tr><th>Current State</th><th>Trigger Event</th><th>Guard Condition</th><th>Target State</th><th>Action Performed</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>ENROLLING</code></td><td>10 Telemetry Batches Collected</td><td>Dwell/flight variance stable</td><td><code>ACTIVE_LOW_RISK</code></td><td>Compute initial biometric profile (μ, Σ).</td></tr>
+    <tr><td><code>ACTIVE_LOW_RISK</code></td><td>Transfer Submitted</td><td>Risk score &lt; 0.40</td><td><code>ACTIVE_LOW_RISK</code></td><td>Approve transfer without challenge.</td></tr>
+    <tr><td><code>ACTIVE_LOW_RISK</code></td><td>Transfer Submitted</td><td>0.40 ≤ Risk &lt; 0.70</td><td><code>CHALLENGED_STEPUP</code></td><td>Hold transfer; generate 6-digit OTP challenge.</td></tr>
+    <tr><td><code>CHALLENGED_STEPUP</code></td><td>Correct OTP Entered</td><td>stepUpAttempts &lt; 3</td><td><code>ACTIVE_LOW_RISK</code></td><td>Release transfer; adapt baseline profile.</td></tr>
+    <tr><td><code>CHALLENGED_STEPUP</code></td><td>Incorrect OTP Entered</td><td>stepUpAttempts &lt; 3</td><td><code>CHALLENGED_STEPUP</code></td><td>Increment attempts; prompt user again.</td></tr>
+    <tr><td><code>CHALLENGED_STEPUP</code></td><td>3 Failed OTP Attempts</td><td>stepUpAttempts == 3</td><td><code>LOCKED_SUSPENDED</code></td><td>Lock session; return HTTP 403; alert SOC.</td></tr>
+    <tr><td><code>ANY_ACTIVE</code></td><td>Bot Jitter Detected</td><td>Timing variance σ &lt; 1.8 ms</td><td><code>LOCKED_SUSPENDED</code></td><td>Block immediately with reason BOT_REPLAY.</td></tr>
+  </tbody>
+</table>
+</body>
+</html>

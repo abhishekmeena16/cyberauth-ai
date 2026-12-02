@@ -1,0 +1,85 @@
+CYBERAUTH AI — AUTOMATED TEST EXECUTION LOG
+Verification Scope: End-to-End Regression & Policy Gating Suite
+Target Architecture: Node.js Express Gateway (:4000) & Python FastAPI AI Engine (:8000)
+=================================================================
+
+
+===============================================================
+       🛡️  RUNNING CYBERAUTH AI REGRESSION TEST SUITE          
+===============================================================
+
+▶ Scenario 1: Genuine User Authentication (Alice)
+  ✔ PASS: Login request succeeded with HTTP 200
+  ✔ PASS: Session created: sess_mvpc91ee_tjdf3
+  ✔ PASS: User balance positive: $14250
+
+▶ Scenario 2: Genuine Keystroke & Mouse Ingestion (Normal Cadence)
+  ✔ PASS: Behavior ingestion accepted
+  ✔ PASS: Tier is LOW (12.4%)
+  ✔ PASS: Action is ALLOW
+
+▶ Scenario 3: Frictionless Wire Transfer Execution
+  ✔ PASS: Transfer decision is ALLOW
+  ✔ PASS: Balance deducted accurately: $14000
+
+▶ Scenario 4: Financial Exploit Prevention (Negative Transfer Amount)
+  ✔ PASS: Rejected negative amount with HTTP 400: Transfer amount must be a positive number greater than 0.
+
+▶ Scenario 5: Financial Exploit Prevention (NaN / String Amount)
+  ✔ PASS: Rejected NaN amount with HTTP 400: Transfer amount must be a positive number greater than 0.
+
+▶ Scenario 6: Financial Exploit Prevention (Exceeding Balance)
+  ✔ PASS: Rejected overdraft with HTTP 400: Transfer exceeds single transaction limit ($100,000).
+
+▶ Scenario 7: Recipient Validation (Empty / Whitespace)
+  ✔ PASS: Rejected empty recipient with HTTP 400: Recipient name/account must be at least 3 characters.
+
+▶ Scenario 8: Behavioral Cadence Mismatch (Step-Up Challenge)
+  ✔ PASS: Mismatched cadence escalated to MEDIUM tier (48.0%)
+  ✔ PASS: Action required is STEP_UP
+  ✔ PASS: Transfer challenged with HTTP 403 Step-Up
+  ✔ PASS: Decision is STEP_UP
+
+▶ Scenario 9: Step-Up Challenge (Wrong OTP Attempt)
+  ✔ PASS: Wrong OTP rejected with HTTP 400: Invalid verification code. 2 attempts remaining.
+
+▶ Scenario 10: Step-Up Challenge Verification (Valid Code 123456)
+  ✔ PASS: Step-up verified successfully
+  ✔ PASS: Deferred transfer completed after 2FA
+
+▶ Scenario 11: Anti-Spoofing Naturalness Check (Zero-Jitter Bot Replay)
+  ✔ PASS: Bot attack escalated to HIGH risk tier (92.0%)
+  ✔ PASS: Action is BLOCK
+  ✔ PASS: Reason code includes BOT_REPLAY_DETECTED
+  ✔ PASS: Transfer blocked with HTTP 403 Forbidden
+  ✔ PASS: Decision is BLOCK
+
+▶ Scenario 12: ML Engine Stability on Extreme Values & Poisoned Metrics
+  ✔ PASS: Score is finite (0.1) on extreme input: {"dwellTimeMean":1000000000000,"flightTimeMean":1000000000000}
+  ✔ PASS: Score is properly bounded in [0.0, 1.0]
+  ✔ PASS: Score is finite (0.1) on extreme input: {"dwellTimeMean":-99999,"flightTimeMean":-99999}
+  ✔ PASS: Score is properly bounded in [0.0, 1.0]
+  ✔ PASS: Score is finite (0.1) on extreme input: {"dwellTimeMean":0,"flightTimeMean":0}
+  ✔ PASS: Score is properly bounded in [0.0, 1.0]
+  ✔ PASS: Score is finite (0.22) on extreme input: {"mouseAvgVelocity":1000000000,"mouseStraightness":-1}
+  ✔ PASS: Score is properly bounded in [0.0, 1.0]
+
+▶ Scenario 13: Empty / Null Telemetry Shielding
+  ✔ PASS: Rejected missing sessionId with HTTP 400
+
+▶ Scenario 14: Biometric Benchmark Evaluation Metrics (FAR / FRR / EER)
+  ✔ PASS: EER value computed: 5.1%
+  ✔ PASS: AUC discrimination index high: 0.99
+  ✔ PASS: ROC curve points returned: 50 points
+
+▶ Scenario 15: Privacy Filter Unit Check
+  ✔ PASS: Key 'a' classified as alpha
+  ✔ PASS: Key '8' classified as digit
+  ✔ PASS: Backspace classified as backspace
+  ✔ PASS: Space classified as space
+  ✔ PASS: Shift classified as modifier
+
+===============================================================
+  TEST RESULTS: 41 PASSED, 0 FAILED
+===============================================================
+

@@ -1,0 +1,20 @@
+{
+  "name": "@cyberauth/web-sdk",
+  "version": "1.0.0",
+  "description": "Passive behavioral biometrics capture SDK for web banking applications",
+  "main": "src/cyberauth.js",
+  "type": "module",
+  "scripts": {
+    "test": "echo \"SDK ready\""
+  },
+  "keywords": [
+    "behavioral-biometrics",
+    "keystroke-dynamics",
+    "mouse-dynamics",
+    "continuous-authentication",
+    "fraud-prevention",
+    "rbi-2025"
+  ],
+  "author": "CyberAuth AI Team",
+  "license": "Apache-2.0"
+}

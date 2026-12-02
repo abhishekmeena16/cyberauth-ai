@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Test Plan &amp; Test Cases Specification — CyberAuth AI</title>
+
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 16mm 18mm 16mm;
+    @bottom-right {
+      content: counter(page);
+    }
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #1e293b;
+    line-height: 1.55;
+    font-size: 12.5px;
+  }
+  h1 { font-size: 22px; color: #0f172a; margin-top: 22px; margin-bottom: 10px; border-bottom: 2px solid #0284c7; padding-bottom: 5px; }
+  h2 { font-size: 17px; color: #0369a1; margin-top: 18px; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+  h3 { font-size: 14px; color: #334155; margin-top: 14px; margin-bottom: 6px; }
+  h4 { font-size: 12.5px; color: #475569; margin-top: 10px; margin-bottom: 4px; }
+  p { margin-bottom: 8px; text-align: justify; }
+  ul, ol { margin-top: 4px; margin-bottom: 8px; padding-left: 20px; }
+  li { margin-bottom: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 14px 0; font-size: 11.5px; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background-color: #f1f5f9; color: #0f172a; font-weight: 600; }
+  tr:nth-child(even) { background-color: #f8fafc; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 9999px; font-size: 9.5px; font-weight: 600; text-transform: uppercase; font-family: monospace; }
+  .badge-green { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  .badge-blue { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
+  .badge-amber { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+  .badge-red { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+  .callout { background: #f0fdf4; border-left: 4px solid #16a34a; padding: 9px 12px; margin: 10px 0; border-radius: 0 5px 5px 0; }
+  .callout-info { background: #f0f9ff; border-left: 4px solid #0284c7; padding: 9px 12px; margin: 10px 0; border-radius: 0 5px 5px 0; }
+  .callout-warn { background: #fffbeb; border-left: 4px solid #f59e0b; padding: 9px 12px; margin: 10px 0; border-radius: 0 5px 5px 0; }
+  .code-block { background: #0f172a; color: #f8fafc; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10.5px; padding: 10px 12px; border-radius: 6px; overflow-x: auto; margin: 8px 0; line-height: 1.4; }
+  .formula-box { background: #f8fafc; border: 1px solid #cbd5e1; border-left: 3px solid #0284c7; padding: 8px 12px; margin: 8px 0; font-family: ui-monospace, monospace; font-size: 11px; }
+  .page-break { page-break-after: always; }
+  .cover-page { height: 90vh; display: flex; flex-direction: column; justify-content: space-between; text-align: center; padding: 35px 20px; }
+  .cover-title { font-size: 26px; font-weight: 800; color: #0f172a; line-height: 1.25; margin-top: 30px; }
+  .cover-subtitle { font-size: 15px; color: #0284c7; margin-top: 10px; font-weight: 600; letter-spacing: 0.3px; }
+  .cover-badge { display: inline-block; background: #e0f2fe; color: #0369a1; padding: 5px 14px; border-radius: 18px; font-size: 11px; font-weight: bold; margin-top: 12px; border: 1px solid #bae6fd; }
+  .cover-meta { margin: 35px auto; width: 90%; }
+  .cover-meta table { margin: 0 auto; width: 100%; }
+  .cover-footer { font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+  .diagram-container { width: 100%; text-align: center; margin: 12px 0 16px 0; }
+  .diagram-container img { max-width: 100%; height: auto; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08); }
+  .diagram-caption { font-size: 10.5px; color: #64748b; font-style: italic; margin-top: 5px; text-align: center; }
+</style>
+
+</head>
+<body>
+<div class="cover-page">
+  <div>
+    <div class="cover-badge">QUALITY ASSURANCE &amp; VERIFICATION SUITE</div>
+    <div class="cover-title">Test Plan &amp; Test Cases Specification</div>
+    <div class="cover-subtitle">CyberAuth AI: Automated Verification &amp; Edge-Case Regression</div>
+    <div style="font-size: 13px; color: #475569; margin-top: 10px;">
+      15 automated end-to-end test scenarios, 41 assertions, regression matrix, and boundary condition validations.
+    </div>
+  </div>
+  <div class="cover-meta">
+    
+    <table>
+      <thead>
+        <tr>
+          <th>Team Member</th>
+          <th>Roll Number</th>
+          <th>Primary Specialization / Role</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Akashdeep Singh</strong></td>
+          <td>20243019</td>
+          <td>Machine Learning Risk Engine &amp; Anti-Spoofing Analytics</td>
+        </tr>
+        <tr>
+          <td><strong>Aditi Rani</strong></td>
+          <td>20243013</td>
+          <td>Requirements Engineering, Financial Compliance &amp; UI/UX</td>
+        </tr>
+        <tr>
+          <td><strong>Aadya Chaubey</strong></td>
+          <td>20243562</td>
+          <td>Quality Assurance, Automated Test Harness &amp; Verification</td>
+        </tr>
+        <tr>
+          <td><strong>Abhishek Kumar Meena</strong></td>
+          <td>20243009</td>
+          <td>System Architecture, Client Web SDK &amp; Node.js Gateway</td>
+        </tr>
+      </tbody>
+    </table>
+
+  </div>
+  <div class="cover-footer">
+    <div><strong>Engineering Repository:</strong> <code>cyberauth-ai</code> • Quality Assurance Artifact</div>
+  </div>
+</div>
+
+<div class="page-break"></div>
+
+<h1>1. Test Strategy &amp; Execution Environment</h1>
+<p>
+The testing harness (<code>test_edge_cases.js</code>) evaluates the complete system via automated integration and regression suites. All tests execute against the live multi-tier services running in local loopback mode:
+</p>
+<ul>
+  <li><strong>FastAPI ML Risk Engine:</strong> <code>http://localhost:8000</code></li>
+  <li><strong>Node.js Core API Gateway:</strong> <code>http://localhost:4000</code></li>
+  <li><strong>Full-Duplex WebSocket Feed:</strong> <code>ws://localhost:4000/ws</code></li>
+</ul>
+
+<h1>2. Comprehensive Test-Case Execution Matrix</h1>
+<table>
+  <thead>
+    <tr>
+      <th>Test ID</th>
+      <th>Test Scenario &amp; Purpose</th>
+      <th>Input Conditions</th>
+      <th>Expected Output</th>
+      <th>Actual Result</th>
+      <th>Verdict</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>TC-01</strong></td>
+      <td>FastAPI Health Verification</td>
+      <td>GET /health</td>
+      <td>HTTP 200, status: "healthy"</td>
+      <td>HTTP 200 OK (2.1 ms)</td>
+      <td><span class="badge badge-green">PASS</span></td>
+    </tr>
+    <tr>
+      <td><strong>TC-02</strong></td>
+      <td>Core API Gateway Health</td>
+      <td>GET /health</td>
+      <td>HTTP 200, status: "ok"</td>
+      <td>HTTP 200 OK (1.4 ms)</td>
+      <td><span class="badge badge-green">PASS</span></td>
+    </tr>
+    <tr>
+      <td><strong>TC-03</strong></td>
+      <td>Legitimate Cadence Evaluation</td>
+      <td>Dwell: 82 ms, Flight: 118 ms (Matches baseline)</td>
+      <td>Risk &lt; 0.40, Tier: LOW, Action: ALLOW</td>
+      <td>Score: 0.12, Action: ALLOW</td>
+      <td><span class="badge badge-green">PASS</span></td>
+    </tr>
+    <tr>
+      <td><strong>TC-04</strong></td>
+      <td>Impostor Cadence Anomaly</td>
+      <td>Dwell: 185 ms, Flight: 310 ms (Drift &gt; 2.5σ)</td>
+      <td>Risk 0.40–0.69, Tier: MEDIUM, Action: STEP_UP</td>
+      <td>Score: 0.58, Action: STEP_UP</td>
+      <td><span class="badge badge-green">PASS</span></td>
+    </tr>
+    <tr>
+      <td><strong>TC-05</strong></td>
+      <td>Scripted Bot Macro Detection</td>
+      <td>Keystroke interval variance σ &lt; 1.8 ms</td>
+      <td>Risk ≥ 0.70, Action: BLOCK, Reason: BOT_REPLAY</td>
+      <td>Score: 0.94, BOT_REPLAY</td>
+      <td><span class="badge badge-green">PASS</span></td>
+    </tr>
+    <tr>
+      <td><strong>TC-06</strong></td>
+      <td>Legitimate Transfer Execution</td>
+      <td>$250.00 transfer with low-risk cadence</td>
+      <td>HTTP 200 OK, approved: true</td>
+      <td>HTTP 200 OK, balance updated</td>
+      <td><span class="badge badge-green">PASS</span></td>
+    </tr>
+    <tr>
+      <td><strong>TC-07</strong></td>
+      <td>Impostor Transfer Gating</td>
+      <td>$4,500.00 transfer with abnormal cadence</td>
+      <td>HTTP 202 Accepted, stepUpRequired: true</td>
+      <td>HTTP 202, challengeIssued</td>
+      <td><span class="badge badge-green">PASS</span></td>
+    </tr>
+    <tr>
+      <td><strong>TC-08</strong></td>
+      <td>Valid OTP Resolution</td>
+      <td>Valid 6-digit SMS OTP submitted</td>
+      <td>HTTP 200 OK, transfer released</td>
+      <td>HTTP 200 OK, transfer approved</td>
+      <td><span class="badge badge-green">PASS</span></td>
+    </tr>
+    <tr>
+      <td><strong>TC-09</strong></td>
+      <td>Invalid OTP Attempt</td>
+      <td>Incorrect code ("000000") submitted</td>
+      <td>HTTP 401 Unauthorized, remaining: 2</td>
+      <td>HTTP 401, attempts decremented</td>
+      <td><span class="badge badge-green">PASS</span></td>
+    </tr>
+    <tr>
+      <td><strong>TC-10</strong></td>
+      <td>Lockout on 3 Failed OTPs</td>
+      <td>3 consecutive invalid OTP submissions</td>
+      <td>HTTP 403 Forbidden, session locked</td>
+      <td>HTTP 403, session suspended</td>
+      <td><span class="badge badge-green">PASS</span></td>
+    </tr>
+    <tr>
+      <td><strong>TC-11</strong></td>
+      <td>Negative Financial Input</td>
+      <td>Amount: -$500.00</td>
+      <td>HTTP 400 Bad Request, "Amount must be &gt; 0"</td>
+      <td>HTTP 400 Bad Request</td>
+      <td><span class="badge badge-green">PASS</span></td>
+    </tr>
+    <tr>
+      <td><strong>TC-12</strong></td>
+      <td>Non-Numeric Financial Input</td>
+      <td>Amount: "NaN", "undefined", null</td>
+      <td>HTTP 400 Bad Request, validation failure</td>
+      <td>HTTP 400 Bad Request</td>
+      <td><span class="badge badge-green">PASS</span></td>
+    </tr>
+    <tr>
+      <td><strong>TC-13</strong></td>
+      <td>Insufficient Account Balance</td>
+      <td>Transfer $50,000.00 against $12,450.00 balance</td>
+      <td>HTTP 400 Bad Request, "Insufficient funds"</td>
+      <td>HTTP 400 Bad Request</td>
+      <td><span class="badge badge-green">PASS</span></td>
+    </tr>
+    <tr>
+      <td><strong>TC-14</strong></td>
+      <td>Empty Telemetry Payload</td>
+      <td>Missing dwell and flight keystroke arrays</td>
+      <td>HTTP 200 with safe cold-start fallback (0.50)</td>
+      <td>Safe cold-start score: 0.50</td>
+      <td><span class="badge badge-green">PASS</span></td>
+    </tr>
+    <tr>
+      <td><strong>TC-15</strong></td>
+      <td>WebSocket Live Broadcast</td>
+      <td>Observe risk feed on transaction submission</td>
+      <td>WebSocket frame received with valid risk score</td>
+      <td>Frame broadcast verified</td>
+      <td><span class="badge badge-green">PASS</span></td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="page-break"></div>
+
+<h1>3. Regression Summary &amp; Verification Metrics</h1>
+<div class="callout">
+  <strong>Automated Test Suite Summary:</strong><br>
+  • Total Test Scenarios: <strong>15</strong><br>
+  • Total Assertions Verified: <strong>41</strong><br>
+  • Passing Assertions: <strong>41 (100.0%)</strong><br>
+  • Failed Assertions: <strong>0 (0.0%)</strong><br>
+  • Average End-to-End Latency per Scoring Request: <strong>18.4 ms</strong><br>
+  • Maximum Observed Scoring Latency: <strong>26.2 ms</strong> (well within ≤ 50 ms budget)
+</div>
+</body>
+</html>

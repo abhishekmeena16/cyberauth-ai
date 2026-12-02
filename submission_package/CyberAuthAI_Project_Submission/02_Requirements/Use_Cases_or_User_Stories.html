@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Use Cases &amp; User Stories — CyberAuth AI</title>
+
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 16mm 18mm 16mm;
+    @bottom-right {
+      content: counter(page);
+    }
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #1e293b;
+    line-height: 1.55;
+    font-size: 12.5px;
+  }
+  h1 { font-size: 22px; color: #0f172a; margin-top: 22px; margin-bottom: 10px; border-bottom: 2px solid #0284c7; padding-bottom: 5px; }
+  h2 { font-size: 17px; color: #0369a1; margin-top: 18px; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+  h3 { font-size: 14px; color: #334155; margin-top: 14px; margin-bottom: 6px; }
+  h4 { font-size: 12.5px; color: #475569; margin-top: 10px; margin-bottom: 4px; }
+  p { margin-bottom: 8px; text-align: justify; }
+  ul, ol { margin-top: 4px; margin-bottom: 8px; padding-left: 20px; }
+  li { margin-bottom: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 14px 0; font-size: 11.5px; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background-color: #f1f5f9; color: #0f172a; font-weight: 600; }
+  tr:nth-child(even) { background-color: #f8fafc; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 9999px; font-size: 9.5px; font-weight: 600; text-transform: uppercase; font-family: monospace; }
+  .badge-green { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  .badge-blue { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
+  .badge-amber { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+  .badge-red { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+  .callout { background: #f0fdf4; border-left: 4px solid #16a34a; padding: 9px 12px; margin: 10px 0; border-radius: 0 5px 5px 0; }
+  .callout-info { background: #f0f9ff; border-left: 4px solid #0284c7; padding: 9px 12px; margin: 10px 0; border-radius: 0 5px 5px 0; }
+  .callout-warn { background: #fffbeb; border-left: 4px solid #f59e0b; padding: 9px 12px; margin: 10px 0; border-radius: 0 5px 5px 0; }
+  .code-block { background: #0f172a; color: #f8fafc; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10.5px; padding: 10px 12px; border-radius: 6px; overflow-x: auto; margin: 8px 0; line-height: 1.4; }
+  .formula-box { background: #f8fafc; border: 1px solid #cbd5e1; border-left: 3px solid #0284c7; padding: 8px 12px; margin: 8px 0; font-family: ui-monospace, monospace; font-size: 11px; }
+  .page-break { page-break-after: always; }
+  .cover-page { height: 90vh; display: flex; flex-direction: column; justify-content: space-between; text-align: center; padding: 35px 20px; }
+  .cover-title { font-size: 26px; font-weight: 800; color: #0f172a; line-height: 1.25; margin-top: 30px; }
+  .cover-subtitle { font-size: 15px; color: #0284c7; margin-top: 10px; font-weight: 600; letter-spacing: 0.3px; }
+  .cover-badge { display: inline-block; background: #e0f2fe; color: #0369a1; padding: 5px 14px; border-radius: 18px; font-size: 11px; font-weight: bold; margin-top: 12px; border: 1px solid #bae6fd; }
+  .cover-meta { margin: 35px auto; width: 90%; }
+  .cover-meta table { margin: 0 auto; width: 100%; }
+  .cover-footer { font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+  .diagram-container { width: 100%; text-align: center; margin: 12px 0 16px 0; }
+  .diagram-container img { max-width: 100%; height: auto; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08); }
+  .diagram-caption { font-size: 10.5px; color: #64748b; font-style: italic; margin-top: 5px; text-align: center; }
+</style>
+
+</head>
+<body>
+<div class="cover-page">
+  <div>
+    <div class="cover-badge">AGILE REQUIREMENTS &amp; BEHAVIORAL SPECIFICATION</div>
+    <div class="cover-title">Use Cases &amp; User Stories Specification</div>
+    <div class="cover-subtitle">CyberAuth AI: Behavioral Biometrics Continuous Authentication</div>
+    <div style="font-size: 13px; color: #475569; margin-top: 10px;">
+      Formal behavioral models, interaction sequences, exception handlers, and acceptance test criteria.
+    </div>
+  </div>
+  <div class="cover-meta">
+    
+    <table>
+      <thead>
+        <tr>
+          <th>Team Member</th>
+          <th>Roll Number</th>
+          <th>Primary Specialization / Role</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Akashdeep Singh</strong></td>
+          <td>20243019</td>
+          <td>Machine Learning Risk Engine &amp; Anti-Spoofing Analytics</td>
+        </tr>
+        <tr>
+          <td><strong>Aditi Rani</strong></td>
+          <td>20243013</td>
+          <td>Requirements Engineering, Financial Compliance &amp; UI/UX</td>
+        </tr>
+        <tr>
+          <td><strong>Aadya Chaubey</strong></td>
+          <td>20243562</td>
+          <td>Quality Assurance, Automated Test Harness &amp; Verification</td>
+        </tr>
+        <tr>
+          <td><strong>Abhishek Kumar Meena</strong></td>
+          <td>20243009</td>
+          <td>System Architecture, Client Web SDK &amp; Node.js Gateway</td>
+        </tr>
+      </tbody>
+    </table>
+
+  </div>
+  <div class="cover-footer">
+    <div><strong>Engineering Repository:</strong> <code>cyberauth-ai</code> • Requirements Engineering Artifact</div>
+  </div>
+</div>
+
+<div class="page-break"></div>
+
+<h1>1. Detailed Use Case Specifications</h1>
+
+<div style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; margin-bottom: 14px; background: #ffffff;">
+  <strong>Use Case UC-01: Frictionless Wire Transfer for Legitimate Customer</strong><br>
+  <strong>Primary Actor:</strong> Authenticated Banking Customer<br>
+  <strong>Preconditions:</strong> User has enrolled a biometric cadence baseline profile and logged in.<br>
+  <strong>Main Success Scenario:</strong>
+  <ol>
+    <li>Customer enters beneficiary account and transfer amount ($250.00).</li>
+    <li>Customer types transfer memo naturally. Web SDK records keydown/keyup timestamps, filters pauses &gt; 1800 ms, and computes dwell/flight metrics.</li>
+    <li>Customer clicks "Authorize Wire Transfer".</li>
+    <li>Web SDK attaches behavioral telemetry vector to the transfer request payload.</li>
+    <li>Core API validates that the transfer amount is strictly positive and does not exceed available balance.</li>
+    <li>Core API transmits feature vector to the AI Risk Engine (/api/v1/score).</li>
+    <li>AI Risk Engine computes Mahalanobis distance vs. enrolled baseline: score evaluates to 0.12 (Tier: LOW).</li>
+    <li>Core API policy gate matches action `ALLOW`. Transaction executes immediately.</li>
+    <li>Customer UI updates account balance; SOC dashboard reflects low-risk verified transfer.</li>
+  </ol>
+  <strong>Postconditions:</strong> Funds transferred; balance updated; immutable audit record written.
+</div>
+
+<div style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; margin-bottom: 14px; background: #ffffff;">
+  <strong>Use Case UC-02: Account Takeover Mitigation via Step-Up OTP Challenge</strong><br>
+  <strong>Primary Actor:</strong> Impostor operating an unattended legitimate user workstation.<br>
+  <strong>Preconditions:</strong> Legitimate customer left active online banking session unlocked.<br>
+  <strong>Main Success Scenario:</strong>
+  <ol>
+    <li>Impostor attempts to transfer $4,500.00 to an unauthorized external account.</li>
+    <li>Impostor types with a cadence substantially different from enrolled baseline (dwell mean: 185 ms vs. enrolled 82 ms; flight: 310 ms vs. enrolled 115 ms).</li>
+    <li>Impostor clicks "Authorize Wire Transfer".</li>
+    <li>Core API evaluates telemetry: AI Risk Engine reports risk score 0.58 (Tier: MEDIUM, Action: `STEP_UP`).</li>
+    <li>Core API places transaction in pending state and responds with HTTP 202 containing OTP challenge ID.</li>
+    <li>Banking UI displays modal: "Behavioral verification required. Enter 6-digit SMS OTP."</li>
+    <li>Impostor does not have the physical handset and cannot provide the valid OTP code.</li>
+    <li>Transaction remains blocked; account funds remain protected.</li>
+  </ol>
+  <strong>Alternative Flow (Legitimate User Typing with Injured Hand):</strong><br>
+  User receives OTP on registered mobile phone, enters valid 6-digit code. Core API verifies code, executes transfer, and updates enrolled baseline profile (gated retraining).
+</div>
+
+<div style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; margin-bottom: 14px; background: #ffffff;">
+  <strong>Use Case UC-03: Automated Scripted Bot Replay Attack Defense</strong><br>
+  <strong>Primary Actor:</strong> Adversarial automated script (Puppeteer / Playwright)<br>
+  <strong>Preconditions:</strong> Attacker has obtained stolen session cookie or valid login credentials.<br>
+  <strong>Main Success Scenario:</strong>
+  <ol>
+    <li>Scripted macro injects keystroke events with programmatic uniformity (dwell: 50 ms constant, flight: 30 ms constant).</li>
+    <li>Web SDK captures events and submits telemetry batch.</li>
+    <li>AI Risk Engine calculates standard deviation of timing intervals: σ = 0.8 ms (below human minimum threshold σ &lt; 1.8 ms).</li>
+    <li>Engine flags anomaly as synthetic automation (`BOT_REPLAY_DETECTED`) and assigns risk score 0.94 (Tier: HIGH, Action: `BLOCK`).</li>
+    <li>Core API denies transaction with HTTP 403 Forbidden, suspends session, and triggers immediate SOC alert.</li>
+  </ol>
+</div>
+
+<div class="page-break"></div>
+
+<h1>2. Agile User Stories with Acceptance Criteria</h1>
+
+<div class="callout-info">
+  <strong>User Story US-01 (Frictionless Consumer Banking):</strong> As a verified banking customer, I want my wire transfers approved without entering repeated SMS OTPs when typing normally, so that I enjoy a seamless banking experience.<br>
+  <em>Acceptance Criteria:</em>
+  <ul>
+    <li>Given my typing dwell and flight intervals are within 1.5σ of my enrolled baseline,</li>
+    <li>When I submit a valid wire transfer,</li>
+    <li>Then the system authorizes the transfer immediately with action `ALLOW` and risk tier `LOW`.</li>
+  </ul>
+</div>
+
+<div class="callout-info">
+  <strong>User Story US-02 (Session Hijacking &amp; Impostor Defense):</strong> As a banking customer, I want the bank to challenge any session where someone else is typing on my account, so that an impostor cannot steal my money if I leave my workstation unlocked.<br>
+  <em>Acceptance Criteria:</em>
+  <ul>
+    <li>Given an impostor typing with an alien cadence (Z-score ≥ 2.2),</li>
+    <li>When a transfer is attempted,</li>
+    <li>Then the transaction is held, action `STEP_UP` is returned, and an OTP challenge modal is rendered.</li>
+  </ul>
+</div>
+
+<div class="callout-info">
+  <strong>User Story US-03 (Automated Headless Bot Replay Prevention):</strong> As a bank security engineer, I want the system to detect automated headless browser macros, so that credential-stuffing bots are blocked immediately.<br>
+  <em>Acceptance Criteria:</em>
+  <ul>
+    <li>Given a keystroke telemetry batch with timing standard deviation σ &lt; 1.8 ms,</li>
+    <li>When the engine evaluates the session,</li>
+    <li>Then the session is escalated to `HIGH` risk with reason code `BOT_REPLAY_DETECTED` and transfers return HTTP 403.</li>
+  </ul>
+</div>
+
+<div class="callout-info">
+  <strong>User Story US-04 (Brute-Force OTP Lockout Enforcement):</strong> As a fraud prevention officer, I want the system to suspend sessions after 3 consecutive failed OTP attempts, so that attackers cannot brute-force challenge codes.<br>
+  <em>Acceptance Criteria:</em>
+  <ul>
+    <li>Given a session challenged with an OTP step-up verification,</li>
+    <li>When 3 consecutive invalid OTP codes are submitted,</li>
+    <li>Then the Core API locks the session, returns HTTP 403 Forbidden, and records a security escalation audit log.</li>
+  </ul>
+</div>
+</body>
+</html>

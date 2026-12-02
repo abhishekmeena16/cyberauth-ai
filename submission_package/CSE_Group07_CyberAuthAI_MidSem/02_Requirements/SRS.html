@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Software Requirements Specification (SRS) — CyberAuth AI</title>
+
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 16mm 18mm 16mm;
+    @bottom-right {
+      content: counter(page);
+    }
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #1e293b;
+    line-height: 1.55;
+    font-size: 12.5px;
+  }
+  h1 { font-size: 22px; color: #0f172a; margin-top: 22px; margin-bottom: 10px; border-bottom: 2px solid #0284c7; padding-bottom: 5px; }
+  h2 { font-size: 17px; color: #0369a1; margin-top: 18px; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+  h3 { font-size: 14px; color: #334155; margin-top: 14px; margin-bottom: 6px; }
+  h4 { font-size: 12.5px; color: #475569; margin-top: 10px; margin-bottom: 4px; }
+  p { margin-bottom: 8px; text-align: justify; }
+  ul, ol { margin-top: 4px; margin-bottom: 8px; padding-left: 20px; }
+  li { margin-bottom: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 14px 0; font-size: 11.5px; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background-color: #f1f5f9; color: #0f172a; font-weight: 600; }
+  tr:nth-child(even) { background-color: #f8fafc; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 9999px; font-size: 9.5px; font-weight: 600; text-transform: uppercase; font-family: monospace; }
+  .badge-green { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  .badge-blue { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
+  .badge-amber { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+  .badge-red { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+  .callout { background: #f0fdf4; border-left: 4px solid #16a34a; padding: 9px 12px; margin: 10px 0; border-radius: 0 5px 5px 0; }
+  .callout-info { background: #f0f9ff; border-left: 4px solid #0284c7; padding: 9px 12px; margin: 10px 0; border-radius: 0 5px 5px 0; }
+  .callout-warn { background: #fffbeb; border-left: 4px solid #f59e0b; padding: 9px 12px; margin: 10px 0; border-radius: 0 5px 5px 0; }
+  .code-block { background: #0f172a; color: #f8fafc; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10.5px; padding: 10px 12px; border-radius: 6px; overflow-x: auto; margin: 8px 0; line-height: 1.4; }
+  .formula-box { background: #f8fafc; border: 1px solid #cbd5e1; border-left: 3px solid #0284c7; padding: 8px 12px; margin: 8px 0; font-family: ui-monospace, monospace; font-size: 11px; }
+  .page-break { page-break-after: always; }
+  .cover-page { height: 90vh; display: flex; flex-direction: column; justify-content: space-between; text-align: center; padding: 35px 20px; }
+  .cover-title { font-size: 26px; font-weight: 800; color: #0f172a; line-height: 1.25; margin-top: 30px; }
+  .cover-subtitle { font-size: 15px; color: #0284c7; margin-top: 10px; font-weight: 600; letter-spacing: 0.3px; }
+  .cover-badge { display: inline-block; background: #e0f2fe; color: #0369a1; padding: 5px 14px; border-radius: 18px; font-size: 11px; font-weight: bold; margin-top: 12px; border: 1px solid #bae6fd; }
+  .cover-meta { margin: 35px auto; width: 90%; }
+  .cover-meta table { margin: 0 auto; width: 100%; }
+  .cover-footer { font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+  .diagram-container { width: 100%; text-align: center; margin: 12px 0 16px 0; }
+  .diagram-container img { max-width: 100%; height: auto; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08); }
+  .diagram-caption { font-size: 10.5px; color: #64748b; font-style: italic; margin-top: 5px; text-align: center; }
+</style>
+
+</head>
+<body>
+<div class="cover-page">
+  <div>
+    <div class="cover-badge">IEEE STD 830-1998 COMPLIANT SPECIFICATION</div>
+    <div class="cover-title">Software Requirements Specification (SRS)</div>
+    <div class="cover-subtitle">CyberAuth AI: Continuous Behavioral Biometric Authentication Platform</div>
+    <div style="font-size: 13px; color: #475569; margin-top: 10px;">
+      Comprehensive functional, non-functional, security, and interface specifications for zero-friction continuous verification in digital banking.
+    </div>
+  </div>
+  <div class="cover-meta">
+    
+    <table>
+      <thead>
+        <tr>
+          <th>Team Member</th>
+          <th>Roll Number</th>
+          <th>Primary Specialization / Role</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Akashdeep Singh</strong></td>
+          <td>20243019</td>
+          <td>Machine Learning Risk Engine &amp; Anti-Spoofing Analytics</td>
+        </tr>
+        <tr>
+          <td><strong>Aditi Rani</strong></td>
+          <td>20243013</td>
+          <td>Requirements Engineering, Financial Compliance &amp; UI/UX</td>
+        </tr>
+        <tr>
+          <td><strong>Aadya Chaubey</strong></td>
+          <td>20243562</td>
+          <td>Quality Assurance, Automated Test Harness &amp; Verification</td>
+        </tr>
+        <tr>
+          <td><strong>Abhishek Kumar Meena</strong></td>
+          <td>20243009</td>
+          <td>System Architecture, Client Web SDK &amp; Node.js Gateway</td>
+        </tr>
+      </tbody>
+    </table>
+
+  </div>
+  <div class="cover-footer">
+    <div><strong>Engineering Repository:</strong> <code>cyberauth-ai</code> • Requirements Engineering Artifact</div>
+  </div>
+</div>
+
+<div class="page-break"></div>
+
+<h1>1. Introduction</h1>
+<h3>1.1 Purpose</h3>
+<p>
+This Software Requirements Specification (SRS) establishes the complete functional and non-functional baseline for <strong>CyberAuth AI</strong>. It details requirements for the client-side telemetry capture engine, API gateway policy enforcer, machine learning risk scoring service, and real-time security dashboard.
+</p>
+
+<h3>1.2 Scope of the Software Product</h3>
+<p>
+CyberAuth AI is a continuous passive risk signal layer that operates in parallel with digital banking web portals. It monitors keystroke timing cadences and pointer trajectories, scores deviations against enrolled biometric profiles in near real time, and triggers step-up verification when abnormal behavior is detected.
+</p>
+
+<h3>1.3 Definitions, Acronyms, and Abbreviations</h3>
+<table>
+  <thead>
+    <tr><th>Term</th><th>Definition</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>EER</strong></td><td>Equal Error Rate — The threshold where False Acceptance Rate (FAR) equals False Rejection Rate (FRR).</td></tr>
+    <tr><td><strong>FAR</strong></td><td>False Acceptance Rate — The proportion of unauthorized impostor sessions incorrectly granted access without challenge.</td></tr>
+    <tr><td><strong>FRR</strong></td><td>False Rejection Rate — The proportion of authentic user sessions incorrectly challenged or blocked.</td></tr>
+    <tr><td><strong>Dwell Time</strong></td><td>The duration (in milliseconds) a physical keyboard key remains depressed: t_up − t_down.</td></tr>
+    <tr><td><strong>Flight Time</strong></td><td>The transition time between releasing one key and pressing the subsequent key: t_down_next − t_up_prev.</td></tr>
+    <tr><td><strong>OOB / 2FA</strong></td><td>Out-of-Band Two-Factor Authentication (e.g., SMS-delivered one-time passcode or authenticator push).</td></tr>
+    <tr><td><strong>RBI Directions 2025</strong></td><td>Regulatory framework mandating continuous authentication and inherence factor verification for digital payments.</td></tr>
+  </tbody>
+</table>
+
+<div class="page-break"></div>
+
+<h1>2. Overall Description</h1>
+<h3>2.1 Product Perspective</h3>
+<p>
+CyberAuth AI functions as an ambient risk-scoring sidecar. It integrates into digital banking architectures alongside existing credential validation (passwords/PINs) without altering core transaction ledgers or customer databases.
+</p>
+
+<h3>2.2 Core Product Functions</h3>
+<ul>
+  <li><strong>Non-Intrusive Event Capture:</strong> Collects millisecond-accurate key intervals and cursor dynamics using browser <code>performance.now()</code>.</li>
+  <li><strong>Zero Credential Retention:</strong> Hardware-level and DOM-level redaction prevents capturing keystrokes on password, PIN, CVV, or OTP input elements.</li>
+  <li><strong>Outlier &amp; Pause Filtering:</strong> Automatically discards cognitive thinking pauses (&gt; 1800 ms) and purges stuck keys (&gt; 2000 ms).</li>
+  <li><strong>Multidimensional Risk Scoring:</strong> Fast ML inference calculating Mahalanobis distance, feature Z-scores, and rolling Gaussian moments.</li>
+  <li><strong>Anti-Spoofing Bot Defense:</strong> Analyzes micro-timing variance; synthetic macros exhibiting jitter standard deviation σ &lt; 1.8 ms are blocked immediately.</li>
+  <li><strong>Three-Tier Policy Gating:</strong> Automatically approves low-risk interactions (&lt; 0.40), triggers OTP challenges on medium drift (0.40–0.69), and blocks high-risk attacks (≥ 0.70).</li>
+  <li><strong>Gated Drift Adaptation:</strong> Updates enrolled biometric baselines strictly after verified out-of-band step-up authentication, preventing adversarial profile poisoning.</li>
+</ul>
+
+<h3>2.3 User Classes &amp; Operational Roles</h3>
+<table>
+  <thead>
+    <tr><th>User Class</th><th>Description, Privileges &amp; Operational Needs</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Banking Customer</strong></td><td>Executes transactions naturally; experiences zero friction during normal typing cadence; challenged via OTP modal only during significant behavioral drift.</td></tr>
+    <tr><td><strong>SOC Fraud Analyst</strong></td><td>Monitors active banking sessions in real time via WebSockets; inspects SHAP anomaly drivers and empirical ROC/EER performance curves.</td></tr>
+    <tr><td><strong>Compliance Officer</strong></td><td>Audits immutable append-only transaction logs for compliance with RBI Master Directions 2025, PSD2 RTS Art 4, and EU AI Act Art 12.</td></tr>
+  </tbody>
+</table>
+
+<div class="page-break"></div>
+
+<h1>3. Specific Requirements</h1>
+<h3>3.1 External Interface Requirements</h3>
+<p><strong>User Interfaces:</strong> Responsive HTML5/React web client supporting the customer banking portal and the SOC security operations console.</p>
+<p><strong>Software Interfaces:</strong>
+<ul>
+  <li><code>POST /api/v1/behavior/event</code>: Ingests client behavioral telemetry batches over HTTP.</li>
+  <li><code>POST /api/v1/score</code>: Internal loopback REST API between Node.js gateway and Python FastAPI scoring engine.</li>
+  <li><code>ws://localhost:4000/ws</code>: Full-duplex WebSocket feed broadcasting real-time session risk assessments to the SOC console.</li>
+</ul>
+</p>
+
+<h3>3.2 Detailed Functional Requirements</h3>
+<table>
+  <thead>
+    <tr><th>ID</th><th>Requirement Name</th><th>Input</th><th>Processing Description</th><th>Expected Output</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>FR-01</strong></td><td>Telemetry Capture</td><td>DOM Keyboard &amp; Pointer Events</td><td>Extract dwell/flight intervals; redact credential elements; purge pauses &gt; 1800 ms.</td><td>Telemetry Batch JSON</td></tr>
+    <tr><td><strong>FR-02</strong></td><td>Bot Macro Detection</td><td>Keystroke interval standard deviations (σ)</td><td>Evaluate timing variance across consecutive key events; detect synthetic scripts if σ &lt; 1.8 ms.</td><td>Risk score ≥ 0.92, BOT_REPLAY_DETECTED</td></tr>
+    <tr><td><strong>FR-03</strong></td><td>Distance Scoring</td><td>Feature vector x, Enrolled profile (μ, Σ)</td><td>Compute Mahalanobis distance D_M(x) and normalize using stable piecewise sigmoid.</td><td>Normalized Risk [0.0, 1.0]</td></tr>
+    <tr><td><strong>FR-04</strong></td><td>Wire Transfer Policy Gate</td><td>Session ID, Amount, Beneficiary</td><td>Evaluate risk score against thresholds: Low (&lt;0.40), Med (0.40–0.69), High (≥0.70).</td><td>ALLOW (200), STEP_UP (202), BLOCK (403)</td></tr>
+    <tr><td><strong>FR-05</strong></td><td>Step-Up Verification</td><td>Session ID, 6-digit OTP</td><td>Validate code, enforce 3-attempt lockout; if valid, release transaction and trigger gated adaptation.</td><td>HTTP 200, Session Verified</td></tr>
+  </tbody>
+</table>
+
+<h3>3.3 Non-Functional Requirements (NFR)</h3>
+<ul>
+  <li><strong>Inference Latency:</strong> The ML engine shall evaluate behavioral vectors and return risk scores within <strong>≤ 30 ms</strong>.</li>
+  <li><strong>Client Footprint:</strong> The client Web SDK shall be implemented in vanilla JavaScript with zero external dependencies and bundle size <strong>&lt; 15 KB</strong>.</li>
+  <li><strong>Numerical Stability:</strong> All mathematical sigmoids and distance calculations shall be bounded against IEEE 754 overflow (no NaN/Infinity errors).</li>
+  <li><strong>Accuracy:</strong> The classifier shall achieve an empirical Equal Error Rate (EER) of <strong>≤ 5.0%</strong> on clean enrolled cadence profiles.</li>
+  <li><strong>Security:</strong> Enrolled biometric baselines shall never update during unverified sessions, completely mitigating profile poisoning attacks.</li>
+</ul>
+</body>
+</html>

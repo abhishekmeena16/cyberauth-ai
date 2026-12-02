@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Database Design &amp; Schema Specification — CyberAuth AI</title>
+
+<style>
+  @page {
+    size: A4;
+    margin: 16mm 16mm 18mm 16mm;
+    @bottom-right {
+      content: counter(page);
+    }
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #1e293b;
+    line-height: 1.55;
+    font-size: 12.5px;
+  }
+  h1 { font-size: 22px; color: #0f172a; margin-top: 22px; margin-bottom: 10px; border-bottom: 2px solid #0284c7; padding-bottom: 5px; }
+  h2 { font-size: 17px; color: #0369a1; margin-top: 18px; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+  h3 { font-size: 14px; color: #334155; margin-top: 14px; margin-bottom: 6px; }
+  h4 { font-size: 12.5px; color: #475569; margin-top: 10px; margin-bottom: 4px; }
+  p { margin-bottom: 8px; text-align: justify; }
+  ul, ol { margin-top: 4px; margin-bottom: 8px; padding-left: 20px; }
+  li { margin-bottom: 3px; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 14px 0; font-size: 11.5px; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 9px; text-align: left; vertical-align: top; }
+  th { background-color: #f1f5f9; color: #0f172a; font-weight: 600; }
+  tr:nth-child(even) { background-color: #f8fafc; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 9999px; font-size: 9.5px; font-weight: 600; text-transform: uppercase; font-family: monospace; }
+  .badge-green { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  .badge-blue { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
+  .badge-amber { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+  .badge-red { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+  .callout { background: #f0fdf4; border-left: 4px solid #16a34a; padding: 9px 12px; margin: 10px 0; border-radius: 0 5px 5px 0; }
+  .callout-info { background: #f0f9ff; border-left: 4px solid #0284c7; padding: 9px 12px; margin: 10px 0; border-radius: 0 5px 5px 0; }
+  .callout-warn { background: #fffbeb; border-left: 4px solid #f59e0b; padding: 9px 12px; margin: 10px 0; border-radius: 0 5px 5px 0; }
+  .code-block { background: #0f172a; color: #f8fafc; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10.5px; padding: 10px 12px; border-radius: 6px; overflow-x: auto; margin: 8px 0; line-height: 1.4; }
+  .formula-box { background: #f8fafc; border: 1px solid #cbd5e1; border-left: 3px solid #0284c7; padding: 8px 12px; margin: 8px 0; font-family: ui-monospace, monospace; font-size: 11px; }
+  .page-break { page-break-after: always; }
+  .cover-page { height: 90vh; display: flex; flex-direction: column; justify-content: space-between; text-align: center; padding: 35px 20px; }
+  .cover-title { font-size: 26px; font-weight: 800; color: #0f172a; line-height: 1.25; margin-top: 30px; }
+  .cover-subtitle { font-size: 15px; color: #0284c7; margin-top: 10px; font-weight: 600; letter-spacing: 0.3px; }
+  .cover-badge { display: inline-block; background: #e0f2fe; color: #0369a1; padding: 5px 14px; border-radius: 18px; font-size: 11px; font-weight: bold; margin-top: 12px; border: 1px solid #bae6fd; }
+  .cover-meta { margin: 35px auto; width: 90%; }
+  .cover-meta table { margin: 0 auto; width: 100%; }
+  .cover-footer { font-size: 11px; color: #64748b; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+  .diagram-container { width: 100%; text-align: center; margin: 12px 0 16px 0; }
+  .diagram-container img { max-width: 100%; height: auto; border: 1px solid #cbd5e1; border-radius: 6px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08); }
+  .diagram-caption { font-size: 10.5px; color: #64748b; font-style: italic; margin-top: 5px; text-align: center; }
+</style>
+
+</head>
+<body>
+<div class="cover-page">
+  <div>
+    <div class="cover-badge">DATA ENGINEERING &amp; RELATIONAL ARCHITECTURE</div>
+    <div class="cover-title">Database Design &amp; Schema Specification</div>
+    <div class="cover-subtitle">CyberAuth AI: Relational Banking &amp; Biometric Audit Datastore</div>
+    <div style="font-size: 13px; color: #475569; margin-top: 10px;">
+      Data dictionary, physical schemas, foreign-key relationships, indexes, and regulatory audit integrity constraints.
+    </div>
+  </div>
+  <div class="cover-meta">
+    
+    <table>
+      <thead>
+        <tr>
+          <th>Team Member</th>
+          <th>Roll Number</th>
+          <th>Primary Specialization / Role</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Akashdeep Singh</strong></td>
+          <td>20243019</td>
+          <td>Machine Learning Risk Engine &amp; Anti-Spoofing Analytics</td>
+        </tr>
+        <tr>
+          <td><strong>Aditi Rani</strong></td>
+          <td>20243013</td>
+          <td>Requirements Engineering, Financial Compliance &amp; UI/UX</td>
+        </tr>
+        <tr>
+          <td><strong>Aadya Chaubey</strong></td>
+          <td>20243562</td>
+          <td>Quality Assurance, Automated Test Harness &amp; Verification</td>
+        </tr>
+        <tr>
+          <td><strong>Abhishek Kumar Meena</strong></td>
+          <td>20243009</td>
+          <td>System Architecture, Client Web SDK &amp; Node.js Gateway</td>
+        </tr>
+      </tbody>
+    </table>
+
+  </div>
+  <div class="cover-footer">
+    <div><strong>Engineering Repository:</strong> <code>cyberauth-ai</code> • Database Engineering Artifact</div>
+  </div>
+</div>
+
+<div class="page-break"></div>
+
+<h1>1. Entity-Relationship (ER) Architecture</h1>
+<p>
+The persistence layer manages four primary relational entities designed for high financial integrity and regulatory compliance: <strong>Users</strong>, <strong>Sessions</strong>, <strong>Transfers</strong>, and <strong>AuditLogs</strong>. The entity relationships are illustrated below:
+</p>
+
+<div class="diagram-container">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 460" width="100%" height="100%" style="background:#f8fafc; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <defs>
+    <filter id="er-shadow" x="-5%" y="-5%" width="110%" height="110%" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+    <marker id="crow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 2 L 8 5 L 0 8 M 8 1 L 8 9" fill="none" stroke="#475569" stroke-width="1.5"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="920" height="46" fill="#0f172a"/>
+  <text x="24" y="28" font-size="14" font-weight="700" fill="#ffffff">Entity-Relationship Diagram — Relational &amp; Auditing Datastore</text>
+
+  <!-- Table 1: USERS -->
+  <g transform="translate(40, 70)">
+    <rect x="0" y="0" width="220" height="230" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" filter="url(#er-shadow)"/>
+    <path d="M 0 6 Q 0 0 6 0 L 214 0 Q 220 0 220 6 L 220 32 L 0 32 Z" fill="#0284c7"/>
+    <text x="14" y="21" font-size="12" font-weight="700" fill="#ffffff">users</text>
+    
+    <text x="14" y="52" font-size="10.5" font-family="monospace" font-weight="700" fill="#b91c1c">PK id</text>
+    <text x="95" y="52" font-size="10" font-family="monospace" fill="#64748b">VARCHAR(36)</text>
+    
+    <text x="14" y="74" font-size="10" font-family="monospace" fill="#0f172a">   name</text>
+    <text x="95" y="74" font-size="10" font-family="monospace" fill="#64748b">VARCHAR(100)</text>
+
+    <text x="14" y="96" font-size="10" font-family="monospace" fill="#0f172a">   email</text>
+    <text x="95" y="96" font-size="10" font-family="monospace" fill="#64748b">VARCHAR(150)</text>
+
+    <text x="14" y="118" font-size="10" font-family="monospace" fill="#0f172a">   accountNo</text>
+    <text x="95" y="118" font-size="10" font-family="monospace" fill="#64748b">VARCHAR(20)</text>
+
+    <text x="14" y="140" font-size="10" font-family="monospace" fill="#0f172a">   balance</text>
+    <text x="95" y="140" font-size="10" font-family="monospace" fill="#64748b">DECIMAL(12,2)</text>
+
+    <text x="14" y="162" font-size="10" font-family="monospace" fill="#0f172a">   cadenceProf</text>
+    <text x="95" y="162" font-size="10" font-family="monospace" fill="#64748b">JSONB (μ, σ)</text>
+
+    <text x="14" y="184" font-size="10" font-family="monospace" fill="#0f172a">   enrolled</text>
+    <text x="95" y="184" font-size="10" font-family="monospace" fill="#64748b">BOOLEAN</text>
+
+    <text x="14" y="206" font-size="10" font-family="monospace" fill="#0f172a">   createdAt</text>
+    <text x="95" y="206" font-size="10" font-family="monospace" fill="#64748b">TIMESTAMPTZ</text>
+  </g>
+
+  <!-- Table 2: SESSIONS -->
+  <g transform="translate(350, 70)">
+    <rect x="0" y="0" width="230" height="230" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" filter="url(#er-shadow)"/>
+    <path d="M 0 6 Q 0 0 6 0 L 224 0 Q 230 0 230 6 L 230 32 L 0 32 Z" fill="#4338ca"/>
+    <text x="14" y="21" font-size="12" font-weight="700" fill="#ffffff">sessions</text>
+
+    <text x="14" y="52" font-size="10.5" font-family="monospace" font-weight="700" fill="#b91c1c">PK sessionId</text>
+    <text x="110" y="52" font-size="10" font-family="monospace" fill="#64748b">VARCHAR(64)</text>
+
+    <text x="14" y="74" font-size="10.5" font-family="monospace" font-weight="700" fill="#2563eb">FK userId</text>
+    <text x="110" y="74" font-size="10" font-family="monospace" fill="#64748b">VARCHAR(36)</text>
+
+    <text x="14" y="96" font-size="10" font-family="monospace" fill="#0f172a">   riskScore</text>
+    <text x="110" y="96" font-size="10" font-family="monospace" fill="#64748b">FLOAT (0.0-1.0)</text>
+
+    <text x="14" y="118" font-size="10" font-family="monospace" fill="#0f172a">   tier</text>
+    <text x="110" y="118" font-size="10" font-family="monospace" fill="#64748b">ENUM(L,M,H)</text>
+
+    <text x="14" y="140" font-size="10" font-family="monospace" fill="#0f172a">   action</text>
+    <text x="110" y="140" font-size="10" font-family="monospace" fill="#64748b">ENUM(ALLOW,etc)</text>
+
+    <text x="14" y="162" font-size="10" font-family="monospace" fill="#0f172a">   stepUpTries</text>
+    <text x="110" y="162" font-size="10" font-family="monospace" fill="#64748b">INT DEFAULT 0</text>
+
+    <text x="14" y="184" font-size="10" font-family="monospace" fill="#0f172a">   ipAddress</text>
+    <text x="110" y="184" font-size="10" font-family="monospace" fill="#64748b">VARCHAR(45)</text>
+
+    <text x="14" y="206" font-size="10" font-family="monospace" fill="#0f172a">   lastActive</text>
+    <text x="110" y="206" font-size="10" font-family="monospace" fill="#64748b">TIMESTAMPTZ</text>
+  </g>
+
+  <!-- Table 3: TRANSFERS -->
+  <g transform="translate(670, 70)">
+    <rect x="0" y="0" width="210" height="230" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" filter="url(#er-shadow)"/>
+    <path d="M 0 6 Q 0 0 6 0 L 204 0 Q 210 0 210 6 L 210 32 L 0 32 Z" fill="#059669"/>
+    <text x="14" y="21" font-size="12" font-weight="700" fill="#ffffff">transfers</text>
+
+    <text x="14" y="52" font-size="10.5" font-family="monospace" font-weight="700" fill="#b91c1c">PK id</text>
+    <text x="95" y="52" font-size="10" font-family="monospace" fill="#64748b">VARCHAR(36)</text>
+
+    <text x="14" y="74" font-size="10.5" font-family="monospace" font-weight="700" fill="#2563eb">FK sessionId</text>
+    <text x="95" y="74" font-size="10" font-family="monospace" fill="#64748b">VARCHAR(64)</text>
+
+    <text x="14" y="96" font-size="10.5" font-family="monospace" font-weight="700" fill="#2563eb">FK userId</text>
+    <text x="95" y="96" font-size="10" font-family="monospace" fill="#64748b">VARCHAR(36)</text>
+
+    <text x="14" y="118" font-size="10" font-family="monospace" fill="#0f172a">   recipient</text>
+    <text x="95" y="118" font-size="10" font-family="monospace" fill="#64748b">VARCHAR(100)</text>
+
+    <text x="14" y="140" font-size="10" font-family="monospace" fill="#0f172a">   amount</text>
+    <text x="95" y="140" font-size="10" font-family="monospace" fill="#64748b">DECIMAL(10,2)</text>
+
+    <text x="14" y="162" font-size="10" font-family="monospace" fill="#0f172a">   riskScore</text>
+    <text x="95" y="162" font-size="10" font-family="monospace" fill="#64748b">FLOAT</text>
+
+    <text x="14" y="184" font-size="10" font-family="monospace" fill="#0f172a">   status</text>
+    <text x="95" y="184" font-size="10" font-family="monospace" fill="#64748b">ENUM(APP,DEN)</text>
+
+    <text x="14" y="206" font-size="10" font-family="monospace" fill="#0f172a">   executedAt</text>
+    <text x="95" y="206" font-size="10" font-family="monospace" fill="#64748b">TIMESTAMPTZ</text>
+  </g>
+
+  <!-- Table 4: AUDIT LOGS -->
+  <g transform="translate(200, 335)">
+    <rect x="0" y="0" width="520" height="105" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" filter="url(#er-shadow)"/>
+    <path d="M 0 6 Q 0 0 6 0 L 514 0 Q 520 0 520 6 L 520 28 L 0 28 Z" fill="#334155"/>
+    <text x="14" y="19" font-size="11" font-weight="700" fill="#ffffff">audit_logs (Immutable Append-Only Audit Trail)</text>
+
+    <text x="14" y="48" font-size="10" font-family="monospace" font-weight="700" fill="#b91c1c">PK logId (UUID)</text>
+    <text x="14" y="68" font-size="10" font-family="monospace" fill="#2563eb">FK sessionId</text>
+    <text x="14" y="88" font-size="10" font-family="monospace" fill="#2563eb">FK userId</text>
+
+    <text x="180" y="48" font-size="10" font-family="monospace" fill="#0f172a">eventType: VARCHAR(50)</text>
+    <text x="180" y="68" font-size="10" font-family="monospace" fill="#0f172a">riskScore: FLOAT</text>
+    <text x="180" y="88" font-size="10" font-family="monospace" fill="#0f172a">action: VARCHAR(20)</text>
+
+    <text x="350" y="48" font-size="10" font-family="monospace" fill="#0f172a">reasonCodes: TEXT[]</text>
+    <text x="350" y="68" font-size="10" font-family="monospace" fill="#0f172a">tamperHash: SHA256</text>
+    <text x="350" y="88" font-size="10" font-family="monospace" fill="#0f172a">recordedAt: TIMESTAMPTZ</text>
+  </g>
+
+  <!-- Connectors -->
+  <line x1="260" y1="140" x2="348" y2="140" stroke="#475569" stroke-width="1.5" marker-end="url(#crow)"/>
+  <text x="300" y="132" font-size="9" font-weight="700" fill="#475569" text-anchor="middle">1 : N</text>
+
+  <line x1="580" y1="140" x2="668" y2="140" stroke="#475569" stroke-width="1.5" marker-end="url(#crow)"/>
+  <text x="620" y="132" font-size="9" font-weight="700" fill="#475569" text-anchor="middle">1 : N</text>
+
+  <path d="M 460 300 L 460 333" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#crow)"/>
+  <text x="475" y="322" font-size="9" font-weight="700" fill="#475569">1 : N</text>
+
+</svg>
+  <div class="diagram-caption">Figure 1.1: Entity-Relationship Diagram for Banking &amp; Audit Datastore</div>
+</div>
+
+<div class="page-break"></div>
+
+<h1>2. Physical Schema &amp; Data Dictionary</h1>
+
+<h3>2.1 Table: <code>users</code> (Customer Accounts &amp; Baselines)</h3>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Null</th><th>Default</th><th>Description &amp; Security Constraints</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>id</code></td><td>VARCHAR(36)</td><td>NO</td><td>PK</td><td>Unique user identifier (UUID v4).</td></tr>
+    <tr><td><code>name</code></td><td>VARCHAR(100)</td><td>NO</td><td>None</td><td>Customer legal full name.</td></tr>
+    <tr><td><code>email</code></td><td>VARCHAR(150)</td><td>NO</td><td>None</td><td>Registered email address (Unique index).</td></tr>
+    <tr><td><code>accountNumber</code></td><td>VARCHAR(20)</td><td>NO</td><td>None</td><td>Bank account number.</td></tr>
+    <tr><td><code>balance</code></td><td>DECIMAL(12,2)</td><td>NO</td><td>0.00</td><td>Available ledger balance (CHECK balance ≥ 0.00).</td></tr>
+    <tr><td><code>cadenceProfile</code></td><td>JSONB</td><td>YES</td><td>NULL</td><td>Enrolled biometric distribution parameters (means μ, standard deviations σ).</td></tr>
+    <tr><td><code>enrolled</code></td><td>BOOLEAN</td><td>NO</td><td>FALSE</td><td>Flag indicating whether biometric enrollment baseline is established.</td></tr>
+    <tr><td><code>createdAt</code></td><td>TIMESTAMPTZ</td><td>NO</td><td>NOW()</td><td>Account creation timestamp.</td></tr>
+  </tbody>
+</table>
+
+<h3>2.2 Table: <code>sessions</code> (Active Behavioral Sessions)</h3>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Null</th><th>Default</th><th>Description &amp; Security Constraints</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>sessionId</code></td><td>VARCHAR(64)</td><td>NO</td><td>PK</td><td>Cryptographically secure active session identifier.</td></tr>
+    <tr><td><code>userId</code></td><td>VARCHAR(36)</td><td>NO</td><td>FK</td><td>Foreign key referencing <code>users.id</code>.</td></tr>
+    <tr><td><code>riskScore</code></td><td>FLOAT</td><td>NO</td><td>0.10</td><td>Most recent composite behavioral risk score [0.0, 1.0].</td></tr>
+    <tr><td><code>tier</code></td><td>ENUM</td><td>NO</td><td>'LOW'</td><td>Active risk tier ('LOW', 'MEDIUM', 'HIGH').</td></tr>
+    <tr><td><code>action</code></td><td>ENUM</td><td>NO</td><td>'ALLOW'</td><td>Policy action ('ALLOW', 'STEP_UP', 'BLOCK').</td></tr>
+    <tr><td><code>stepUpAttempts</code></td><td>INT</td><td>NO</td><td>0</td><td>Failed OTP attempt counter; session suspended when value reaches 3.</td></tr>
+    <tr><td><code>ipAddress</code></td><td>VARCHAR(45)</td><td>NO</td><td>'127.0.0.1'</td><td>Client remote network IP address.</td></tr>
+    <tr><td><code>lastActive</code></td><td>TIMESTAMPTZ</td><td>NO</td><td>NOW()</td><td>Last heartbeat or interaction timestamp.</td></tr>
+  </tbody>
+</table>
+
+<h3>2.3 Table: <code>transfers</code> (Financial Transfer Ledger)</h3>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Null</th><th>Default</th><th>Description &amp; Security Constraints</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>id</code></td><td>VARCHAR(36)</td><td>NO</td><td>PK</td><td>Unique transfer transaction ID.</td></tr>
+    <tr><td><code>sessionId</code></td><td>VARCHAR(64)</td><td>NO</td><td>FK</td><td>Foreign key referencing <code>sessions.sessionId</code>.</td></tr>
+    <tr><td><code>userId</code></td><td>VARCHAR(36)</td><td>NO</td><td>FK</td><td>Foreign key referencing <code>users.id</code>.</td></tr>
+    <tr><td><code>recipient</code></td><td>VARCHAR(100)</td><td>NO</td><td>None</td><td>Beneficiary account or identifier.</td></tr>
+    <tr><td><code>amount</code></td><td>DECIMAL(10,2)</td><td>NO</td><td>None</td><td>Transfer amount in USD ($0.01 ≤ amount ≤ $100,000.00).</td></tr>
+    <tr><td><code>riskScore</code></td><td>FLOAT</td><td>NO</td><td>None</td><td>Assessed behavioral risk score at time of authorization.</td></tr>
+    <tr><td><code>status</code></td><td>ENUM</td><td>NO</td><td>'PENDING'</td><td>Transfer state ('APPROVED', 'PENDING_STEPUP', 'BLOCKED').</td></tr>
+    <tr><td><code>executedAt</code></td><td>TIMESTAMPTZ</td><td>NO</td><td>NOW()</td><td>Execution timestamp.</td></tr>
+  </tbody>
+</table>
+
+<h3>2.4 Table: <code>audit_logs</code> (Immutable Regulatory Audit Trail)</h3>
+<table>
+  <thead>
+    <tr><th>Column</th><th>Type</th><th>Null</th><th>Default</th><th>Description &amp; Security Constraints</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>logId</code></td><td>VARCHAR(36)</td><td>NO</td><td>PK</td><td>Append-only immutable audit entry UUID.</td></tr>
+    <tr><td><code>sessionId</code></td><td>VARCHAR(64)</td><td>NO</td><td>FK</td><td>Associated session identifier.</td></tr>
+    <tr><td><code>userId</code></td><td>VARCHAR(36)</td><td>NO</td><td>FK</td><td>Associated user identifier.</td></tr>
+    <tr><td><code>eventType</code></td><td>VARCHAR(50)</td><td>NO</td><td>None</td><td>Event identifier (e.g. 'TRANSFER_AUTH', 'STEPUP_CHALLENGE', 'BOT_DETECTED').</td></tr>
+    <tr><td><code>riskScore</code></td><td>FLOAT</td><td>NO</td><td>None</td><td>Assessed score at event capture.</td></tr>
+    <tr><td><code>action</code></td><td>VARCHAR(20)</td><td>NO</td><td>None</td><td>Policy gate action applied.</td></tr>
+    <tr><td><code>reasonCodes</code></td><td>TEXT[]</td><td>YES</td><td>NULL</td><td>SHAP explanation codes (e.g. ['FLIGHT_TIME_DRIFT', 'BOT_REPLAY']).</td></tr>
+    <tr><td><code>tamperHash</code></td><td>CHAR(64)</td><td>NO</td><td>None</td><td>SHA-256 hash chaining previous log hash to guarantee immutability.</td></tr>
+    <tr><td><code>recordedAt</code></td><td>TIMESTAMPTZ</td><td>NO</td><td>NOW()</td><td>Server timestamp (immutable).</td></tr>
+  </tbody>
+</table>
+</body>
+</html>

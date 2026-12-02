@@ -1,0 +1,31 @@
+{
+  "name": "cyberauth-ai-suite",
+  "version": "1.0.0",
+  "description": "AI-Based Behavioral Authentication for Digital Banking (JavaScript Edition)",
+  "private": true,
+  "workspaces": [
+    "clients/web-sdk",
+    "services/core-api",
+    "dashboard"
+  ],
+  "type": "module",
+  "scripts": {
+    "start:risk": "python3 services/risk-engine/main.py",
+    "start:api": "node services/core-api/src/server.js",
+    "start:dashboard": "npm run --prefix dashboard dev",
+    "start": "./start.sh",
+    "build": "npm run --prefix dashboard build",
+    "test": "node test_edge_cases.js"
+  },
+  "keywords": [
+    "behavioral-biometrics",
+    "continuous-authentication",
+    "digital-banking",
+    "rbi-2025",
+    "fraud-prevention",
+    "explainable-ai",
+    "shap"
+  ],
+  "author": "CyberAuth AI Team",
+  "license": "Apache-2.0"
+}

@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Node",
+    "target": "ES2022",
+    "checkJs": false,
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@sdk/*": ["clients/web-sdk/src/*"],
+      "@core/*": ["services/core-api/src/*"],
+      "@dashboard/*": ["dashboard/src/*"]
+    }
+  },
+  "exclude": ["node_modules", "dist"]
+}
