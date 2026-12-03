@@ -73,11 +73,17 @@ class TelemetryMetrics(BaseModel):
     spatialSpeedCorrelation: Optional[float] = None
     crossHandRatio: Optional[float] = None
     crossHandSpeedup: Optional[float] = None
-    # Cursor kinematics
+    # Cursor kinematics (jitter vs straight lines & sharp turns)
+    mousePointCount: Optional[int] = 0
+    mouseTotalDistance: Optional[float] = 0.0
     mouseAvgVelocity: Optional[float] = 0.0
     mouseMaxVelocity: Optional[float] = 0.0
+    mouseVelocityCV: Optional[float] = None
     mouseStraightness: Optional[float] = 0.8
     mouseCurvature: Optional[float] = 1.25
+    mouseLateralJitter: Optional[float] = None
+    mouseSegmentLinearity: Optional[float] = None
+    mouseSharpTurns: Optional[int] = 0
     mouseAcceleration: Optional[float] = 0.0
     mousePauseCount: Optional[int] = 0
     mouseDirectionChanges: Optional[int] = 0
@@ -229,9 +235,24 @@ def score_window(req: ScoreWindowRequest):
         is_bot = (dwell_std is not None and dwell_std < 1.8 and k_count >= 6)
         is_negative = (raw_dwell is not None and raw_dwell < 0)
 
-        # Autonomous Self-Learning without prior typist assumptions
-        if not profile.is_enrolled and not is_bot and not is_negative:
-            if k_count >= 2 or (metrics_dict.get("dwellTimeMean") or 0) > 0:
+        eff_dd = metrics_dict.get("downDownMean") or ((metrics_dict.get("dwellTimeMean") or 0) + (metrics_dict.get("flightTimeMean") or 0))
+        eff_cps = metrics_dict.get("typingSpeedCps") or (1000.0 / eff_dd if eff_dd > 10 else 0)
+        is_extreme_initial_surge = (eff_cps >= 7.2 or (0 < eff_dd < 140.0 and k_count >= 3))
+
+        raw_dwell_val = metrics_dict.get("dwellTimeMean") or 0
+        raw_flight_val = metrics_dict.get("flightTimeMean") or 0
+        raw_vel_val = metrics_dict.get("mouseAvgVelocity") or 0
+        is_sane_learning_sample = (
+            k_count >= 3 and
+            15.0 <= raw_dwell_val <= 600.0 and
+            (raw_flight_val == 0 or (10.0 <= raw_flight_val <= 1200.0)) and
+            0.0 <= raw_vel_val <= 15.0
+        )
+
+        # Evaluate first so poisoned or high-risk bursts are never absorbed into an un-enrolled baseline
+        if not profile.is_enrolled and not is_bot and not is_negative and not is_extreme_initial_surge and is_sane_learning_sample:
+            pre_eval = _evaluate_all_modalities(profile, metrics_dict)
+            if pre_eval.get("riskScore", 1.0) <= 0.35 and not pre_eval.get("botDetected", False):
                 profile.add_sample(metrics_dict)
 
         evaluation = _evaluate_all_modalities(profile, metrics_dict)
@@ -246,6 +267,7 @@ def score_window(req: ScoreWindowRequest):
             evaluation.get("action") == "allow" and
             evaluation.get("riskScore", 1.0) <= 0.22 and
             k_count >= 6 and
+            not is_extreme_initial_surge and
             not evaluation.get("botDetected", False)
         ):
             profile.add_sample(metrics_dict)
@@ -317,6 +339,7 @@ def score_payment(req: PaymentScoreRequest):
         if metrics_dict and (
             (metrics_dict.get("keystrokeCount") or 0) > 0 or
             (metrics_dict.get("mouseAvgVelocity") or 0) > 0 or
+            (metrics_dict.get("mousePointCount") or 0) >= 4 or
             (metrics_dict.get("clickCount") or 0) > 0 or
             (metrics_dict.get("responseTimeMs") or 0) > 0 or
             metrics_dict.get("pinMetrics") is not None
@@ -510,6 +533,47 @@ def simulate_impostor(req: ImpostorSimRequest):
                 "pinIntervals": [0.33, 0.33, 0.34]
             }
         }
+    elif req.impostorType == "bot_cursor_turns":
+        # Piecewise straight bot legs connected by sharp turns & zero micro-jitter
+        simulated = {
+            "keystrokeCount": 8,
+            "dwellTimeMean": profile.means.get("dwellTimeMean", 88.5),
+            "dwellTimeStd": 10.0,
+            "flightTimeMean": profile.means.get("flightTimeMean", 165.0),
+            "flightTimeStd": 20.0,
+            "mousePointCount": 14,
+            "mouseTotalDistance": 480.0,
+            "mouseAvgVelocity": 0.65,
+            "mouseVelocityCV": 0.04,
+            "mouseStraightness": 0.72,
+            "mouseCurvature": 1.38,
+            "mouseLateralJitter": 0.04,   # Razor-straight segments, zero tremor
+            "mouseSegmentLinearity": 0.996,
+            "mouseSharpTurns": 2,         # Two sharp ~90-deg turns
+            "mousePauseCount": 0,
+            "clickCount": 2,
+            "clickDwellMean": 85.0,
+            "responseTimeMs": 280.0
+        }
+    elif req.impostorType == "high_speed_surge":
+        # Very high typing speed against a balanced baseline
+        simulated = {
+            "keystrokeCount": 16,
+            "dwellTimeMean": 42.0,
+            "dwellTimeStd": 7.5,
+            "flightTimeMean": 58.0,
+            "flightTimeStd": 12.0,
+            "downDownMean": 100.0,
+            "typingSpeedCps": 10.0,       # 120 WPM high-speed burst
+            "keyDistanceMean": 3.4,
+            "distanceTimeRatio": 24.0,
+            "mouseAvgVelocity": 0.45,
+            "mouseStraightness": 0.80,
+            "mouseLateralJitter": 1.4,
+            "clickCount": 2,
+            "clickDwellMean": 90.0,
+            "responseTimeMs": 320.0
+        }
     elif req.impostorType == "slow_pecker":
         target_dwell = profile.means.get("dwellTimeMean", 88.5)
         target_flight = profile.means.get("flightTimeMean", 165.0)
@@ -604,6 +668,20 @@ def simulate_impostor(req: ImpostorSimRequest):
         result["authStage"] = "block_and_sms"
         if "SYNTHETIC_PIN_INJECTION" not in result["reasonCodes"]:
             result["reasonCodes"].insert(0, "SYNTHETIC_PIN_INJECTION")
+    elif req.impostorType == "bot_cursor_turns":
+        result["riskScore"] = max(0.94, result["riskScore"])
+        result["tier"] = "high"
+        result["action"] = "block"
+        result["authStage"] = "block_and_sms"
+        if "BOT_CURSOR_DETECTED" not in result["reasonCodes"]:
+            result["reasonCodes"].insert(0, "BOT_CURSOR_DETECTED")
+    elif req.impostorType == "high_speed_surge":
+        result["riskScore"] = max(0.84, result["riskScore"])
+        result["tier"] = "high"
+        result["action"] = "block"
+        result["authStage"] = "block_and_sms"
+        if "HIGH_SPEED_TYPING_ANOMALY" not in result["reasonCodes"]:
+            result["reasonCodes"].insert(0, "HIGH_SPEED_TYPING_ANOMALY")
     elif req.impostorType == "fast_typist":
         result["riskScore"] = max(0.78, result["riskScore"])
         result["tier"] = "high"

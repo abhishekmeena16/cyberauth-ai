@@ -657,11 +657,13 @@ app.post('/api/v1/banking/transfer', async (req, res) => {
     session.stepUpAttempts = 0;
     db._save();
 
+    const updatedUsers = db.getUsers();
     broadcastRiskEvent({
       type: 'TRANSACTION_COMPLETED',
       transfer,
       session,
-      paymentEval
+      paymentEval,
+      users: updatedUsers
     });
 
     res.json({
@@ -669,8 +671,14 @@ app.post('/api/v1/banking/transfer', async (req, res) => {
       authStage: 'pin_only',
       transfer,
       newBalance: user.balance,
+      recipientUserId: transfer.recipientUserId || null,
+      recipientName: transfer.recipientName || null,
+      recipientNewBalance: transfer.recipientNewBalance ?? null,
+      updatedUsers,
       riskScore: effectiveRisk,
-      message: 'Transfer completed successfully',
+      message: transfer.recipientUserId
+        ? `Transfer completed: $${numAmount.toFixed(2)} deducted from ${user.name} and credited to ${transfer.recipientName}.`
+        : 'Transfer completed successfully',
       shapFactors: paymentEval.shapFactors || [],
       componentScores: paymentEval.componentScores || {}
     });
@@ -836,21 +844,29 @@ app.post('/api/v1/banking/verify-pin', async (req, res) => {
   db._save();
 
   const executedTransfer = _executeDeferredTransfer(session, user, transferData);
+  const updatedUsers = db.getUsers();
 
   broadcastRiskEvent({
     type: 'TRANSACTION_COMPLETED',
     transfer: executedTransfer,
-    session
+    session,
+    users: updatedUsers
   });
 
   res.json({
     status: 'verified',
     decision: 'allow',
     authStage: 'pin_only',
-    message: 'Low-risk PIN & timing rhythm verified (no OTP needed). Transfer completed.',
+    message: executedTransfer?.recipientUserId
+      ? `Low-risk PIN verified (no OTP needed): $${executedTransfer.amount.toFixed(2)} moved from ${user?.name} to ${executedTransfer.recipientName}.`
+      : 'Low-risk PIN & timing rhythm verified (no OTP needed). Transfer completed.',
     pinEvaluation: pinEval,
     transfer: executedTransfer,
-    newBalance: user ? user.balance : null
+    newBalance: user ? user.balance : null,
+    recipientUserId: executedTransfer?.recipientUserId || null,
+    recipientName: executedTransfer?.recipientName || null,
+    recipientNewBalance: executedTransfer?.recipientNewBalance ?? null,
+    updatedUsers
   });
 });
 
@@ -952,22 +968,30 @@ app.post('/api/v1/banking/verify-stepup', async (req, res) => {
   db.resolveStepUp(sessionId);
 
   const executedTransfer = _executeDeferredTransfer(session, user, transferData);
+  const updatedUsers = db.getUsers();
 
   broadcastRiskEvent({
     type: 'STEP_UP_RESOLVED',
     sessionId,
     session,
-    transfer: executedTransfer
+    transfer: executedTransfer,
+    users: updatedUsers
   });
 
   res.json({
     status: 'verified',
     authStage: enforcePin ? 'pin_and_otp' : 'otp_verified',
     message: enforcePin
-      ? 'Both Transaction PIN & OTP verified successfully. Baseline protected from poisoning.'
+      ? (executedTransfer?.recipientUserId
+          ? `PIN + OTP verified: $${executedTransfer.amount.toFixed(2)} deducted from ${user?.name} and credited to ${executedTransfer.recipientName}.`
+          : 'Both Transaction PIN & OTP verified successfully. Baseline protected from poisoning.')
       : 'Step-up authentication verified. Baseline protected from poisoning.',
     transfer: executedTransfer,
-    newBalance: user ? user.balance : null
+    newBalance: user ? user.balance : null,
+    recipientUserId: executedTransfer?.recipientUserId || null,
+    recipientName: executedTransfer?.recipientName || null,
+    recipientNewBalance: executedTransfer?.recipientNewBalance ?? null,
+    updatedUsers
   });
 });
 

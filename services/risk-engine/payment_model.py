@@ -8,7 +8,7 @@ import re
 import math
 from typing import Dict, Any, List, Optional, Tuple
 
-# Known trusted beneficiaries (whitelist patterns)
+# Known trusted beneficiaries (whitelist patterns including registered internal accounts)
 TRUSTED_BENEFICIARIES = [
     "vendor payment ltd",
     "campus bookstore",
@@ -16,6 +16,19 @@ TRUSTED_BENEFICIARIES = [
     "priya sharma",
     "liam smith",
     "elena rostova",
+    "abhishek kumar meena",
+    "akashdeep singh",
+    "aditi rani",
+    "aadya chaubey",
+    "marcus vance",
+    "nexus global treasury",
+    "nb-8829-4102",
+    "nb-3190-7741",
+    "nb-5541-9920",
+    "nb-6712-3388",
+    "nb-1204-8833",
+    "nb-9900-corp",
+    "nb-7789-0012",
     "acme utilities",
     "electricity board",
     "national water supply",

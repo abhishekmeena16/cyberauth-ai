@@ -62,6 +62,8 @@ DEFAULT_POPULATION_PRIORS = {
     "mouseAcceleration": 0.08,
     "mousePauseCount": 1.0,
     "mouseDirectionChanges": 2.0,
+    "mouseLateralJitter": 1.6,
+    "mouseVelocityCV": 0.35,
     "hoverPauseBeforeClickMs": 140.0,
     "clickDwellMean": 95.0,
     "clickDwellStd": 24.0,
@@ -93,6 +95,7 @@ MIN_MODALITY_STDS = {
     "mouseCurvature": 0.18,
     "mouseAcceleration": 0.025,
     "mousePauseCount": 1.2,
+    "mouseLateralJitter": 0.55,
     "clickDwellMean": 14.0,
     "responseTimeMean": 55.0,
     "pinDwellMean": 15.0,
@@ -139,6 +142,58 @@ def cosine_similarity(vec_a: list, vec_b: list) -> float:
     if na < 1e-8 or nb < 1e-8:
         return 1.0
     return float(np.clip(np.dot(a, b) / (na * nb), 0.0, 1.0))
+
+
+def detect_bot_cursor(metrics: dict) -> tuple[bool, str, str]:
+    """
+    Distinguishes organic human cursor tremor/curvature from automated bot paths:
+      1. Dead-straight linear interpolation with zero lateral jitter
+      2. Piecewise-straight segments joined by sharp geometric turns (>32 deg corners, no tremor)
+      3. Uniform constant-velocity sweeps without micro-jitter or minimum-jerk bell curves
+    Returns (is_bot, reason_code, explanation_desc).
+    """
+    vel = sanitize_float(metrics.get("mouseAvgVelocity"), 0.0)
+    straightness = sanitize_float(metrics.get("mouseStraightness"), 0.78, 0.0, 1.0)
+    pause_count = int(metrics.get("mousePauseCount", 0) or 0)
+    pts = int(metrics.get("mousePointCount", 0) or 0)
+    total_dist = sanitize_float(metrics.get("mouseTotalDistance"), 0.0)
+    lat_jitter = metrics.get("mouseLateralJitter")
+    seg_lin = metrics.get("mouseSegmentLinearity")
+    sharp_turns = int(metrics.get("mouseSharpTurns", 0) or 0)
+    vel_cv = metrics.get("mouseVelocityCV")
+
+    lat_val = sanitize_float(lat_jitter, -1.0) if lat_jitter is not None else -1.0
+    lin_val = sanitize_float(seg_lin, 0.0) if seg_lin is not None else 0.0
+    cv_val = sanitize_float(vel_cv, -1.0) if vel_cv is not None else -1.0
+
+    # Pattern A: Piecewise straight segments connected by sharp turns without human micro-jitter
+    if sharp_turns >= 1 and (pts == 0 or (pts >= 5 and total_dist >= 90.0)):
+        if (lat_val >= 0 and lat_val < 0.35 and (lin_val >= 0.95 or lin_val == 0.0)) or (sharp_turns >= 2 and lat_val < 0.42):
+            return (
+                True,
+                "BOT_CURSOR_SHARP_TURNS",
+                f"Bot piecewise-straight cursor path with {sharp_turns} sharp turn(s) and zero micro-jitter ({lat_val:.2f}px)"
+            )
+
+    # Pattern B: Single straight-line synthetic interpolation (no organic tremor)
+    if straightness >= 0.985 and pause_count == 0 and (pts >= 4 or vel > 1.1):
+        if lat_val < 0 or lat_val < 0.35:
+            if pts == 0 or total_dist >= 80.0 or total_dist == 0.0:
+                return (
+                    True,
+                    "BOT_CURSOR_STRAIGHT_LINE",
+                    f"Robotic straight-line cursor path (straightness={straightness:.2f}, lateral jitter={max(0.0, lat_val):.2f}px)"
+                )
+
+    # Pattern C: Zero-tremor constant-velocity cursor sweep
+    if pts >= 6 and total_dist >= 120.0 and vel > 0.20 and 0 <= lat_val < 0.25 and 0 <= cv_val < 0.08:
+        return (
+            True,
+            "BOT_CURSOR_CONSTANT_VELOCITY",
+            f"Automated constant-velocity cursor sweep (jitter={lat_val:.2f}px, velocity CV={cv_val:.2f})"
+        )
+
+    return False, "", ""
 
 
 def _extract_raw_field(feature_dict: dict, key: str):
@@ -382,16 +437,24 @@ class BaselineEngine:
         return self.profiles[user_id]
 
     def _target(self, profile: UserProfile, key: str, observed: float | None = None, first_sample_std_factor: float = 0.20) -> tuple[float, float]:
-        """Returns (mean, std) anchoring cleanly to the first observation if profile has no samples yet."""
+        """Returns (mean, std) anchoring to natural first observation while protecting against extreme initial speed anomalies."""
         if profile.sample_count == 0 and observed is not None and observed > 0:
-            t_mean = observed
-            t_std = max(MIN_MODALITY_STDS.get(key, 5.0), observed * first_sample_std_factor)
-            return t_mean, t_std
+            # Do not blindly anchor a fresh un-enrolled account to an extreme high-speed burst
+            is_extreme_initial_key = (
+                (key == "typingSpeedCps" and observed >= 7.2) or
+                (key == "dwellTimeMean" and observed < 52.0) or
+                (key == "flightTimeMean" and observed < 90.0) or
+                (key == "downDownMean" and observed < 145.0)
+            )
+            if not is_extreme_initial_key:
+                t_mean = observed
+                t_std = max(MIN_MODALITY_STDS.get(key, 5.0), observed * first_sample_std_factor)
+                return t_mean, t_std
 
         t_mean = profile.means.get(key, DEFAULT_POPULATION_PRIORS.get(key, 0.0))
-        t_std = max(MIN_MODALITY_STDS.get(key, 5.0), profile.stds.get(key, MIN_MODALITY_STDS.get(key, 10.0) * 1.6))
+        t_std = max(MIN_MODALITY_STDS.get(key, 5.0), profile.stds.get(key, MIN_MODALITY_STDS.get(key, 10.0) * 1.4))
         if not profile.is_enrolled:
-            t_std = max(t_std, MIN_MODALITY_STDS.get(key, 10.0) * 2.2)
+            t_std = max(t_std, MIN_MODALITY_STDS.get(key, 10.0) * 1.45)
         return t_mean, t_std
 
     def compute_keystroke_anomaly(self, profile: UserProfile, metrics: dict) -> tuple[float, list[dict]]:
@@ -399,6 +462,7 @@ class BaselineEngine:
         Evaluates full keystroke timing vector:
         key press duration (DU), next-key latency (UD), key-down interval (DD),
         key-up interval (UU), rollover overlap, typing speed, and vector Isolation Forest.
+        Tuned so a balanced typist suddenly typing at very high speed triggers strong risk escalation.
         """
         dwell = sanitize_float(metrics.get("dwellTimeMean"), 0.0)
         flight = sanitize_float(metrics.get("flightTimeMean"), 0.0)
@@ -407,15 +471,27 @@ class BaselineEngine:
         overlap = sanitize_float(metrics.get("overlapRatio"), -1.0)
         cps = sanitize_float(metrics.get("typingSpeedCps"), 0.0)
 
+        # Derive effective typing speed & DD cadence when omitted in compact payloads
+        if dd_mean <= 0 and dwell > 0 and flight > 0:
+            dd_mean = dwell + flight
+        if cps <= 0 and dd_mean > 0:
+            cps = round(1000.0 / max(40.0, dd_mean), 2)
+
         raw_dwell = metrics.get("dwellTimeMean")
         raw_flight = metrics.get("flightTimeMean")
         is_suspicious_negative = (raw_dwell is not None and raw_dwell < 0) or (raw_flight is not None and raw_flight < 0)
 
         t_dwell_mean, t_dwell_std = self._target(profile, "dwellTimeMean", dwell, 0.18)
         t_flight_mean, t_flight_std = self._target(profile, "flightTimeMean", flight, 0.22)
+        baseline_cps = profile.means.get("typingSpeedCps", DEFAULT_POPULATION_PRIORS["typingSpeedCps"])
+        if profile.sample_count == 0 and 0 < cps < 7.2:
+            baseline_cps = cps
+        t_cps_s = max(0.55, min(1.05, profile.stds.get("typingSpeedCps", MIN_MODALITY_STDS["typingSpeedCps"])))
 
         is_familiar_chunk = False
         is_deliberation_pause = False
+        speed_surge_z = 0.0
+        speed_ratio = (cps / max(1.8, baseline_cps)) if cps > 0 else 1.0
 
         if is_suspicious_negative:
             z_dwell = 10.0
@@ -429,36 +505,49 @@ class BaselineEngine:
             raw_z_dwell = abs(dwell - t_dwell_mean) / t_dwell_std if dwell > 0 else 0.4
             raw_z_flight = abs(flight - t_flight_mean) / t_flight_std if flight > 0 else 0.4
 
-            # Familiar word speedup compensation (only dwell accelerates, flight anchored)
-            is_familiar_chunk = (dwell > 0 and dwell < t_dwell_mean and has_human_jitter and raw_z_flight <= 1.2 and dwell >= 45.0)
+            # Familiar word speedup only excuses mild speedups (<=1.35x) where flight latency remains anchored
+            is_familiar_chunk = (
+                dwell > 0 and dwell < t_dwell_mean and has_human_jitter and
+                raw_z_flight <= 0.9 and dwell >= 52.0 and speed_ratio <= 1.35
+            )
             z_dwell = raw_z_dwell * 0.45 if is_familiar_chunk else raw_z_dwell
 
             # Cognitive thought pause compensation (flight pauses <= 550ms, dwell anchored)
-            is_deliberation_pause = (flight > 0 and flight > t_flight_mean and flight <= 550.0 and has_human_jitter and raw_z_dwell <= 1.2)
+            is_deliberation_pause = (
+                flight > 0 and flight > t_flight_mean and flight <= 550.0 and
+                has_human_jitter and raw_z_dwell <= 1.2
+            )
             z_flight = raw_z_flight * 0.40 if is_deliberation_pause else raw_z_flight
 
-            # Down-Down / Up-Up cadence consistency
-            if dd_mean > 0 and "downDownMean" in profile.means:
-                t_dd_m, t_dd_s = self._target(profile, "downDownMean", dd_mean)
-                z_dd = abs(dd_mean - t_dd_m) / t_dd_s
+            # Down-Down cadence consistency
+            if dd_mean > 0:
+                t_dd_m, t_dd_s = self._target(profile, "downDownMean", dd_mean if dd_mean >= 145.0 else None)
+                z_dd = abs(dd_mean - t_dd_m) / max(18.0, min(t_dd_s, 32.0))
             else:
                 z_dd = 0.5 * (z_dwell + z_flight)
 
-            # Typing speed (CPS) anomaly
-            if cps > 0 and "typingSpeedCps" in profile.means:
-                t_cps_m, t_cps_s = self._target(profile, "typingSpeedCps", cps)
-                z_speed = abs(cps - t_cps_m) / t_cps_s
+            # Typing speed (CPS) deviation
+            if cps > 0:
+                z_speed = abs(cps - baseline_cps) / t_cps_s
+                # Explicitly flag high-speed bursts vs balanced/deliberate baselines
+                is_balanced_base = (baseline_cps <= 6.2 or t_flight_mean >= 120.0)
+                if is_balanced_base and (speed_ratio >= 1.65 or (cps >= 7.5 and dd_mean <= 145.0)):
+                    speed_surge_z = 2.65 + (speed_ratio - 1.65) * 3.0 + max(0.0, (cps - 7.5) * 0.40)
+                elif is_balanced_base and speed_ratio >= 1.38:
+                    speed_surge_z = 1.65 + (speed_ratio - 1.38) * 2.5
             else:
                 z_speed = 0.3
 
-        dist = 0.35 * z_dwell + 0.40 * z_flight + 0.15 * z_dd + 0.10 * z_speed
+        base_dist = 0.32 * z_dwell + 0.36 * z_flight + 0.12 * z_dd + 0.20 * z_speed
+        dist = max(base_dist, speed_surge_z)
         raw_score = stable_sigmoid(1.4 * (dist - 1.8))
         score = float(np.clip(raw_score, 0.02, 0.98))
 
-        # Blend with 21-dimensional trained Vector Isolation Forest
+        # Blend with 21-dimensional trained Vector Isolation Forest (preserve high-speed surges)
         iso_prob = profile.get_vector_isolation_score(metrics)
         if iso_prob is not None and dwell > 0 and flight > 0:
-            score = float(np.clip(0.62 * score + 0.38 * iso_prob, 0.02, 0.98))
+            blended = 0.62 * score + 0.38 * iso_prob
+            score = float(np.clip(max(blended, score * 0.90) if speed_surge_z >= 2.2 else blended, 0.02, 0.98))
 
         explanations = []
         if dwell > 0 or is_suspicious_negative:
@@ -638,8 +727,8 @@ class BaselineEngine:
     def compute_mouse_anomaly(self, profile: UserProfile, metrics: dict) -> tuple[float, list[dict]]:
         """
         Evaluates cursor movement kinematics:
-        velocity, trajectory curvature (tortuosity), acceleration, transit micro-pauses,
-        directional reversals, and pre-click target hover pause.
+        distinguishes organic human jittered/curved paths from bot trajectories
+        characterized by straight segments, sharp turns, zero lateral tremor, or uniform velocity.
         """
         vel = sanitize_float(metrics.get("mouseAvgVelocity"), 0.0)
         straightness = sanitize_float(metrics.get("mouseStraightness"), 0.78, 0.0, 1.0)
@@ -647,29 +736,59 @@ class BaselineEngine:
         pause_count = int(metrics.get("mousePauseCount", 0) or 0)
         dir_changes = int(metrics.get("mouseDirectionChanges", 0) or 0)
         hover_pause = sanitize_float(metrics.get("hoverPauseBeforeClickMs"), -1.0)
+        pts = int(metrics.get("mousePointCount", 0) or 0)
+        lat_jitter = metrics.get("mouseLateralJitter")
+        sharp_turns = int(metrics.get("mouseSharpTurns", 0) or 0)
+
+        is_bot_cursor, _, bot_cursor_desc = detect_bot_cursor(metrics)
 
         t_vel_m, t_vel_s = self._target(profile, "mouseAvgVelocity", vel if vel > 0 else None, 0.25)
         z_vel = abs(vel - t_vel_m) / t_vel_s if vel > 0 else 0.3
 
-        # Anti-automation: straight-line teleport without micro-pauses or pre-click hover pause
-        is_synthetic_vector = (straightness >= 0.99 and pause_count == 0 and vel > 1.2)
-
         t_curv, t_curv_s = self._target(profile, "mouseCurvature", curvature if curvature != 1.28 else None, 0.25)
         z_curv = abs(curvature - t_curv) / t_curv_s if curvature > 0 else 0.2
+
+        # Continuous human micro-jitter deficiency score (when enough samples recorded)
+        jitter_penalty = 0.0
+        if lat_jitter is not None and (pts == 0 or pts >= 5):
+            lj = sanitize_float(lat_jitter, 1.2)
+            if lj < 0.45:
+                jitter_penalty += (0.45 - lj) * 3.5
+            if sharp_turns >= 1 and lj < 0.65:
+                jitter_penalty += 0.9 * sharp_turns
 
         hover_penalty = 0.0
         if hover_pause == 0 and (metrics.get("clickCount", 0) or 0) >= 2 and vel > 0.8:
             hover_penalty = 0.6
 
-        if is_synthetic_vector:
-            dist = 4.5
+        if is_bot_cursor:
+            dist = 4.6
         else:
-            dist = z_vel * 0.50 + (1.0 - straightness) * 0.20 + z_curv * 0.20 + hover_penalty
+            dist = z_vel * 0.45 + (1.0 - straightness) * 0.15 + z_curv * 0.20 + jitter_penalty + hover_penalty
 
-        score = float(np.clip(stable_sigmoid(1.4 * (dist - 1.8)), 0.03, 0.97))
+        score = float(np.clip(stable_sigmoid(1.4 * (dist - 1.8)), 0.03, 0.98))
 
         explanations = []
-        if vel > 0 or is_synthetic_vector:
+        if is_bot_cursor:
+            explanations.append({
+                "feature": "Cursor Bot Geometry (Linearity & Sharp Turns)",
+                "observed": f"Straightness={straightness:.2f}, Sharp Turns={sharp_turns}, Jitter={lat_jitter if lat_jitter is not None else 0:.2f}px",
+                "baseline": "Organic curved trajectory with lateral tremor (>0.45px)",
+                "zScore": 4.9,
+                "contribution": 0.78,
+                "desc": bot_cursor_desc
+            })
+        elif jitter_penalty >= 0.8:
+            explanations.append({
+                "feature": "Low Cursor Micro-Jitter / Sharp Turns",
+                "observed": f"Lateral jitter={lat_jitter:.2f}px, Sharp turns={sharp_turns}",
+                "baseline": "Human hand micro-tremor > 0.5px",
+                "zScore": round(float(jitter_penalty), 2),
+                "contribution": 0.35,
+                "desc": f"Low lateral cursor jitter ({lat_jitter:.2f}px) with {sharp_turns} sharp geometric turn(s)"
+            })
+
+        if vel > 0 or is_bot_cursor:
             diff_vel = vel - t_vel_m
             explanations.append({
                 "feature": "Cursor Movement Velocity",

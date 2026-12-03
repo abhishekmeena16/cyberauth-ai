@@ -29,6 +29,7 @@ import { PinBiometricTracker } from '../../sdk/cyberauth.js';
 
 export default function TransferPage({
   user,
+  users = [],
   session,
   liveTelemetry,
   onExecuteTransfer,
@@ -260,9 +261,45 @@ export default function TransferPage({
                   required
                 />
 
+                {/* Peer-to-Peer Registered NeoBank Account Holders (Live Debit & Credit) */}
+                {users && users.filter(u => u.id !== user?.id).length > 0 && (
+                  <div className={`mt-2.5 p-2.5 rounded-xl border ${theme === 'light' ? 'bg-slate-50 border-slate-200' : 'bg-slate-900/60 border-slate-700/60'}`}>
+                    <span className="text-[10px] font-mono font-bold text-cyan-500 block mb-1.5 uppercase tracking-wider">
+                      Peer-to-Peer Bank Accounts (Deducts Yours → Credits Theirs):
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {users
+                        .filter(u => u.id !== user?.id)
+                        .map((peer) => {
+                          const label = `${peer.name} (${peer.accountNumber})`;
+                          const isSelected = recipient.includes(peer.accountNumber) || recipient.includes(peer.name);
+                          return (
+                            <button
+                              key={peer.id}
+                              type="button"
+                              onClick={() => setRecipient(label)}
+                              className={`text-[10px] px-2.5 py-1 rounded-lg font-medium transition cursor-pointer flex items-center gap-1.5 border ${
+                                isSelected
+                                  ? 'bg-cyan-600 text-white border-cyan-500 font-bold shadow-sm'
+                                  : theme === 'light'
+                                    ? 'bg-white text-slate-700 border-slate-300 hover:border-cyan-500'
+                                    : 'bg-slate-950 text-slate-200 border-slate-700 hover:border-cyan-500'
+                              }`}
+                            >
+                              <span>{peer.name.split(' ')[0]}</span>
+                              <span className={`font-mono text-[9.5px] ${isSelected ? 'text-cyan-100' : 'text-emerald-400'}`}>
+                                ${Number(peer.balance || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                              </span>
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
+
                 {/* Quick Beneficiary Chips */}
                 <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                  <span className={`text-[10px] font-mono ${t.subtext} mr-1`}>Quick Beneficiaries:</span>
+                  <span className={`text-[10px] font-mono ${t.subtext} mr-1`}>Saved Vendors:</span>
                   {QUICK_BENEFICIARIES.map((b) => (
                     <button
                       key={b.acct}
@@ -565,7 +602,7 @@ export default function TransferPage({
                   {liveTelemetry?.mouseVelocity ? `${liveTelemetry.mouseVelocity.toFixed(2)} px/ms` : '0.00'}
                 </span>
                 <span className="text-[9px] text-slate-500 block truncate">
-                  Curv: {liveTelemetry?.mouseCurvature ? `${Number(liveTelemetry.mouseCurvature).toFixed(2)}x` : '1.0x'} • Pauses: {liveTelemetry?.mousePauseCount || 0}
+                  Jitter: {liveTelemetry?.mouseLateralJitter ? `${Number(liveTelemetry.mouseLateralJitter).toFixed(2)}px` : '—'} • Turns: {liveTelemetry?.mouseSharpTurns || 0}
                 </span>
               </div>
 
@@ -651,6 +688,28 @@ export default function TransferPage({
                 >
                   <Zap className="w-3 h-3 text-rose-400" />
                   <span>Instant Script (&lt;20ms)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onSimulateAttack('bot_cursor_turns')}
+                  disabled={isLoading}
+                  className="px-2.5 py-2 rounded-lg text-[10px] font-bold bg-indigo-950/40 hover:bg-indigo-900/50 text-indigo-300 border border-indigo-800/80 transition flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                  title="Inject straight-segment bot cursor path with sharp turns & zero micro-jitter"
+                >
+                  <MousePointer className="w-3 h-3 text-indigo-400" />
+                  <span>Bot Cursor Turns</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onSimulateAttack('high_speed_surge')}
+                  disabled={isLoading}
+                  className="px-2.5 py-2 rounded-lg text-[10px] font-bold bg-red-950/40 hover:bg-red-900/50 text-red-300 border border-red-800/80 transition flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                  title="Inject extreme high-speed typing surge vs balanced user baseline"
+                >
+                  <Flame className="w-3 h-3 text-red-400" />
+                  <span>High Speed Surge</span>
                 </button>
               </div>
 

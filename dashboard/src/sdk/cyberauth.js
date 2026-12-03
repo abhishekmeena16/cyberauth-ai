@@ -543,13 +543,15 @@ export class CyberAuthSDK {
   }
 
   _onMouseMove(e) {
+    if (this.isPaused) return;
     const now = performance.now();
     this.lastMouseMoveTs = now;
-    if (this._lastMouseSample && now - this._lastMouseSample < 40) return;
+    // High-resolution (~80Hz) sampling so subtle human hand tremor is preserved
+    if (this._lastMouseSample && now - this._lastMouseSample < 12) return;
     this._lastMouseSample = now;
 
     this.mousePoints.push({ x: e.clientX, y: e.clientY, t: now });
-    if (this.mousePoints.length > 60) this.mousePoints.shift();
+    if (this.mousePoints.length > 140) this.mousePoints.shift();
   }
 
   async flush() {
@@ -587,8 +589,15 @@ export class CyberAuthSDK {
     const overlapRatio = capturedKeys.length > 0 ? Math.round((overlapCount / capturedKeys.length) * 1000) / 1000 : 0;
 
     // Active typing speed (characters per second and effective WPM)
+    // Filter out thinking gaps (>650ms) so fast bursts aren't hidden inside longer 2.5s windows
     let typingSpeedCps = 0;
-    if (capturedKeys.length >= 2) {
+    const activeIntervals = capturedKeys
+      .map(k => (k.downDownTime > 0 && k.downDownTime <= 650 ? k.downDownTime : (k.dwellTime + (k.flightTime > 0 && k.flightTime <= 650 ? k.flightTime : 0))))
+      .filter(v => v >= 20 && v <= 900);
+    if (activeIntervals.length >= 2) {
+      const meanIntervalMs = activeIntervals.reduce((a, b) => a + b, 0) / activeIntervals.length;
+      typingSpeedCps = Math.round((1000.0 / Math.max(35, meanIntervalMs)) * 100) / 100;
+    } else if (capturedKeys.length >= 2) {
       const spanMs = Math.max(80, capturedKeys[capturedKeys.length - 1].upTime - capturedKeys[0].downTime);
       if (spanMs < 15000) {
         typingSpeedCps = Math.round((capturedKeys.length / (spanMs / 1000)) * 100) / 100;
@@ -632,23 +641,30 @@ export class CyberAuthSDK {
     const hoverStats = calculateStats(hoverPauses);
     const responseStats = calculateStats(capturedResponseTimes);
 
-    // 4. Cursor Movement Kinematics (Velocity, Curvature, Accel, Pauses, Direction Reversals)
+    // 4. Cursor Movement Kinematics: Human Hand Micro-Jitter vs. Bot Straight Segments & Sharp Turns
     let totalDist = 0;
     const velocities = [];
     const accelerations = [];
+    const spatialPts = [];
     let pauseCount = 0;
     let directionChanges = 0;
+    let sharpTurnCount = 0;
     let prevAngle = null;
 
-    for (let i = 1; i < capturedMouse.length; i++) {
-      const p1 = capturedMouse[i - 1];
-      const p2 = capturedMouse[i];
-      const dt = Math.max(1, p2.t - p1.t);
-      const dx = p2.x - p1.x;
-      const dy = p2.y - p1.y;
+    for (let i = 0; i < capturedMouse.length; i++) {
+      const pt = capturedMouse[i];
+      if (spatialPts.length === 0) {
+        spatialPts.push(pt);
+        continue;
+      }
+      const prev = spatialPts[spatialPts.length - 1];
+      const dt = Math.max(1, pt.t - prev.t);
+      const dx = pt.x - prev.x;
+      const dy = pt.y - prev.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
 
-      if (dist < 2500) {
+      if (dist >= 2.0 && dist < 2500) {
+        spatialPts.push(pt);
         totalDist += dist;
         const v = dist / dt;
         velocities.push(v);
@@ -657,17 +673,19 @@ export class CyberAuthSDK {
           pauseCount++;
         }
 
-        if (dist > 3.0) {
-          const angle = Math.atan2(dy, dx);
-          if (prevAngle !== null) {
-            let diff = Math.abs(angle - prevAngle);
-            if (diff > Math.PI) diff = 2 * Math.PI - diff;
-            if (diff > 0.75) {
-              directionChanges += 1;
-            }
+        const angle = Math.atan2(dy, dx);
+        if (prevAngle !== null) {
+          let diff = Math.abs(angle - prevAngle);
+          if (diff > Math.PI) diff = 2 * Math.PI - diff;
+          if (diff > 0.75) {
+            directionChanges += 1;
           }
-          prevAngle = angle;
+          // Sharp geometric corner (>32 deg in a single rapid transit step > 5px)
+          if (diff >= 0.56 && dist >= 5.0 && dt < 90) {
+            sharpTurnCount += 1;
+          }
         }
+        prevAngle = angle;
 
         if (velocities.length >= 2) {
           const prevV = velocities[velocities.length - 2];
@@ -678,13 +696,57 @@ export class CyberAuthSDK {
         }
       }
     }
+
+    // Perpendicular lateral tremor/jitter & piecewise segment linearity
+    // Median perpendicular distance excludes sharp corner vertices so bots with sharp corners cannot fake jitter!
+    const nonCornerPerpDists = [];
+    const segmentCosines = [];
+    for (let i = 1; i < spatialPts.length - 1; i++) {
+      const a = spatialPts[i - 1];
+      const b = spatialPts[i];
+      const c = spatialPts[i + 1];
+      const vx1 = b.x - a.x;
+      const vy1 = b.y - a.y;
+      const vx2 = c.x - b.x;
+      const vy2 = c.y - b.y;
+      const len1 = Math.sqrt(vx1 * vx1 + vy1 * vy1);
+      const len2 = Math.sqrt(vx2 * vx2 + vy2 * vy2);
+      const chordDx = c.x - a.x;
+      const chordDy = c.y - a.y;
+      const chordLen = Math.sqrt(chordDx * chordDx + chordDy * chordDy);
+
+      if (len1 > 0 && len2 > 0 && chordLen >= 6.0) {
+        const cosTheta = Math.max(-1, Math.min(1, (vx1 * vx2 + vy1 * vy2) / (len1 * len2)));
+        const angleRad = Math.acos(cosTheta);
+        // Evaluate straightness / jitter along non-corner points (turn < 25 deg)
+        if (angleRad < 0.44) {
+          segmentCosines.push(cosTheta);
+          const perpDist = Math.abs(chordDx * (a.y - b.y) - (a.x - b.x) * chordDy) / chordLen;
+          nonCornerPerpDists.push(perpDist);
+        }
+      }
+    }
+
+    let mouseLateralJitter = 0;
+    if (nonCornerPerpDists.length > 0) {
+      const sorted = [...nonCornerPerpDists].sort((x, y) => x - y);
+      mouseLateralJitter = Math.round(sorted[Math.floor(sorted.length / 2)] * 1000) / 1000;
+    }
+
+    const mouseSegmentLinearity = segmentCosines.length > 0
+      ? Math.round((segmentCosines.reduce((a, b) => a + b, 0) / segmentCosines.length) * 10000) / 10000
+      : 0.90;
+
     const velStats = calculateStats(velocities);
     const accelStats = calculateStats(accelerations);
+    const mouseVelocityCV = velStats.mean > 0.02
+      ? Math.round((velStats.std / velStats.mean) * 1000) / 1000
+      : 0.0;
 
     let straightness = 1.0;
-    if (capturedMouse.length >= 2 && totalDist > 0) {
-      const pStart = capturedMouse[0];
-      const pEnd = capturedMouse[capturedMouse.length - 1];
+    if (spatialPts.length >= 2 && totalDist > 0) {
+      const pStart = spatialPts[0];
+      const pEnd = spatialPts[spatialPts.length - 1];
       const direct = Math.sqrt(Math.pow(pEnd.x - pStart.x, 2) + Math.pow(pEnd.y - pStart.y, 2));
       straightness = Math.min(1.0, direct / totalDist);
     }
@@ -725,11 +787,17 @@ export class CyberAuthSDK {
         // Response / deliberation latency
         responseTimeMs: responseStats.mean > 0 ? Math.round(responseStats.mean) : (capturedClicks.length > 0 || capturedKeys.length > 0 ? 320 : 0),
         responseTimeStd: responseStats.std,
-        // Cursor movement kinematics
+        // Cursor movement kinematics (human micro-jitter vs straight bot segments & sharp turns)
+        mousePointCount: spatialPts.length,
+        mouseTotalDistance: Math.round(totalDist),
         mouseAvgVelocity: velStats.mean,
         mouseMaxVelocity: velStats.max || 0,
+        mouseVelocityCV,
         mouseStraightness: Math.round(straightness * 100) / 100,
         mouseCurvature: curvature,
+        mouseLateralJitter,
+        mouseSegmentLinearity,
+        mouseSharpTurns: sharpTurnCount,
         mouseAcceleration: accelStats.max || 0,
         mousePauseCount: pauseCount,
         mouseDirectionChanges: directionChanges,

@@ -325,6 +325,30 @@ class Datastore {
     return session;
   }
 
+  findUserByRecipient(recipientStr, excludeUserId = null) {
+    if (!recipientStr || typeof recipientStr !== 'string') return null;
+    const raw = recipientStr.trim().toLowerCase();
+    if (!raw) return null;
+
+    return this.data.users.find(u => {
+      if (!u || (excludeUserId && u.id === excludeUserId)) return false;
+      const acct = (u.accountNumber || '').toLowerCase();
+      const email = (u.email || '').toLowerCase();
+      const uid = (u.id || '').toLowerCase();
+      const nameLower = (u.name || '').toLowerCase();
+      // Ignore "(Automated Test Runner)" suffix for matching
+      const cleanName = nameLower.replace(/\s*\(.*?\)\s*/g, '').trim();
+
+      if (uid === raw || (email && raw.includes(email)) || (acct && raw.includes(acct))) {
+        return true;
+      }
+      if (cleanName.length >= 4 && raw.includes(cleanName)) {
+        return true;
+      }
+      return false;
+    }) || null;
+  }
+
   recordTransfer(transfer) {
     const rawAmount = Number(transfer.amount);
     if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
@@ -341,9 +365,27 @@ class Datastore {
       throw new Error(`Insufficient funds: Balance is $${user.balance}, transfer requested is $${roundedAmount}`);
     }
 
+    // Deduct from sender account
     user.balance = Math.round((user.balance - roundedAmount) * 100) / 100;
+
+    // Resolve and credit recipient account if transferring to another user in the bank
+    const recipientUser = transfer.recipientUserId
+      ? this.getUser(transfer.recipientUserId)
+      : this.findUserByRecipient(transfer.recipient, transfer.userId);
+
+    let recipientNewBalance = null;
+    if (recipientUser) {
+      recipientUser.balance = Math.round((Number(recipientUser.balance || 0) + roundedAmount) * 100) / 100;
+      recipientNewBalance = recipientUser.balance;
+    }
+
     const sanitizedTransfer = {
       ...transfer,
+      senderName: user.name,
+      senderAccountNumber: user.accountNumber,
+      recipientUserId: recipientUser ? recipientUser.id : null,
+      recipientName: recipientUser ? recipientUser.name : transfer.recipient,
+      recipientNewBalance,
       amount: roundedAmount,
       timestamp: transfer.timestamp || new Date().toISOString()
     };
@@ -354,7 +396,9 @@ class Datastore {
       sessionId: transfer.sessionId,
       userId: transfer.userId,
       riskScore: transfer.riskScore || null,
-      details: `Transfer of $${roundedAmount.toFixed(2)} to ${transfer.recipient} executed (Risk: ${((transfer.riskScore || 0) * 100).toFixed(1)}%)`
+      details: recipientUser
+        ? `P2P Transfer of $${roundedAmount.toFixed(2)}: Debited ${user.name} ($${user.balance.toFixed(2)}) -> Credited ${recipientUser.name} ($${recipientUser.balance.toFixed(2)})`
+        : `Transfer of $${roundedAmount.toFixed(2)} to ${transfer.recipient} executed (Risk: ${((transfer.riskScore || 0) * 100).toFixed(1)}%)`
     });
 
     this._save();
@@ -456,20 +500,25 @@ class Datastore {
 
   getTransactions(userId) {
     const liveTransfers = (this.data.transfers || [])
-      .filter(t => !userId || t.userId === userId)
-      .map(t => ({
-        id: t.id,
-        title: `Wire Transfer to ${t.recipient}`,
-        category: 'Transfer',
-        type: 'debit',
-        amount: t.amount,
-        date: t.timestamp ? new Date(t.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Today',
-        time: t.timestamp ? new Date(t.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now',
-        status: 'Completed',
-        reference: t.id,
-        note: t.note || 'Online Wire Transfer',
-        verifiedBy: 'Continuous Biometrics AI'
-      }));
+      .filter(t => !userId || t.userId === userId || t.recipientUserId === userId)
+      .map(t => {
+        const isIncoming = userId && t.recipientUserId === userId && t.userId !== userId;
+        return {
+          id: isIncoming ? `${t.id}_rcpt` : t.id,
+          title: isIncoming
+            ? `Received Transfer from ${t.senderName || t.userId}`
+            : `Wire Transfer to ${t.recipientName || t.recipient}`,
+          category: isIncoming ? 'Incoming P2P' : 'Transfer',
+          type: isIncoming ? 'credit' : 'debit',
+          amount: t.amount,
+          date: t.timestamp ? new Date(t.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Today',
+          time: t.timestamp ? new Date(t.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now',
+          status: 'Completed',
+          reference: t.id,
+          note: t.note || (isIncoming ? 'Peer-to-Peer Credit' : 'Online Wire Transfer'),
+          verifiedBy: 'Continuous Biometrics AI'
+        };
+      });
 
     const preseeded = [
       {

@@ -294,6 +294,10 @@ export default function App() {
               setSessions((prev) => (prev || []).filter(Boolean).map(s => s.sessionId === data.session.sessionId ? data.session : s));
               setCurrentSession((prev) => prev?.sessionId === data.session.sessionId ? data.session : prev);
             }
+            if (Array.isArray(data.users)) {
+              setUsers(data.users);
+              setCurrentUser(prev => data.users.find(u => u.id === prev?.id) || prev);
+            }
             getAuditLogs().then(logs => setAuditLogs(logs || []));
           }
         } catch (e) {
@@ -344,6 +348,10 @@ export default function App() {
           distanceTimeRatio: payload.metrics.distanceTimeRatio || 0,
           crossHandSpeedup: payload.metrics.crossHandSpeedup || 1.0,
           mouseVelocity: payload.metrics.mouseAvgVelocity || 0,
+          mouseLateralJitter: payload.metrics.mouseLateralJitter ?? 0,
+          mouseSharpTurns: payload.metrics.mouseSharpTurns || 0,
+          mouseSegmentLinearity: payload.metrics.mouseSegmentLinearity ?? 0.9,
+          mouseVelocityCV: payload.metrics.mouseVelocityCV ?? 0,
           clickCount: payload.metrics.clickCount || 0,
           clickDwellMean: payload.metrics.clickDwellMean || 0,
           clickDwellStd: payload.metrics.clickDwellStd || 0,
@@ -385,6 +393,10 @@ export default function App() {
     setCurrentUser(user);
     loadBankingData(user.id);
     const authRes = await loginUser(user.id);
+    if (authRes?.user) {
+      setCurrentUser(authRes.user);
+      setUsers(prev => (prev || []).map(u => u.id === authRes.user.id ? authRes.user : u));
+    }
     if (authRes?.session) {
       setCurrentSession(authRes.session);
       setSelectedSocSessionId(authRes.session.sessionId);
@@ -448,11 +460,17 @@ export default function App() {
         enforceThreeStage: true
       });
 
-      setCurrentUser(prev => ({ ...prev, balance: res.newBalance }));
+      if (Array.isArray(res.updatedUsers)) {
+        setUsers(res.updatedUsers);
+        const me = res.updatedUsers.find(u => u.id === currentUser.id);
+        if (me) setCurrentUser(me);
+      } else {
+        setCurrentUser(prev => ({ ...prev, balance: res.newBalance }));
+      }
       setTransferFeedback({
         type: 'success',
         title: 'Transfer Authorized & Completed',
-        message: `$${numAmount.toFixed(2)} sent to ${recipient}. Continuous behavioral biometrics confirmed legitimate user (${((currentSession.riskScore || 0) * 100).toFixed(1)}%).`
+        message: res.message || `$${numAmount.toFixed(2)} sent to ${recipient}.`
       });
       getBankingTransactions(currentUser.id).then(setTransactions).catch(console.warn);
       refreshSessions();
@@ -527,7 +545,11 @@ export default function App() {
       }
 
       if (res.status === 'verified') {
-        if (res.newBalance !== null && res.newBalance !== undefined) {
+        if (Array.isArray(res.updatedUsers)) {
+          setUsers(res.updatedUsers);
+          const me = res.updatedUsers.find(u => u.id === currentUser.id);
+          if (me) setCurrentUser(me);
+        } else if (res.newBalance !== null && res.newBalance !== undefined) {
           setCurrentUser(prev => ({ ...prev, balance: res.newBalance }));
         }
         setStepUpChallenge(null);
@@ -1118,6 +1140,7 @@ export default function App() {
             {activePage === 'transfer' && currentUser && (
               <TransferPage
                 user={currentUser}
+                users={users}
                 session={currentSession}
                 liveTelemetry={liveTelemetry}
                 onExecuteTransfer={handleExecuteTransfer}

@@ -9,6 +9,9 @@ Dynamically fuses:
   - Contextual Security Signals (Paste Injection, Tab Switching, Exfiltration Rush)
 """
 
+from baseline_model import detect_bot_cursor
+
+
 def fuse_risk_signals(
     keystroke_score: float,
     keystroke_explanations: list[dict],
@@ -35,6 +38,8 @@ def fuse_risk_signals(
     is_zero_hesitation = False
     is_bot_pin = False
     is_impossible_spatial = False
+    is_bot_cursor = False
+    cursor_bot_code = ""
     bot_reasons = []
 
     k_count = metrics.get("keystrokeCount", 0) or 0
@@ -134,7 +139,20 @@ def fuse_risk_signals(
             "desc": "Automated multi-key synthesis violating physical hand distance-time limits"
         })
 
-    bot_detected = is_bot_replay or is_synthetic_click or is_zero_hesitation or is_bot_pin or is_impossible_spatial
+    # 1f. Anti-Spoofing Naturalness Check: Bot Straight Cursor / Sharp Corners / Zero Tremor
+    bot_cursor, cursor_bot_code, cursor_bot_desc = detect_bot_cursor(metrics)
+    if bot_cursor:
+        is_bot_cursor = True
+        bot_reasons.append({
+            "feature": "Synthetic Bot Cursor Trajectory",
+            "observed": f"Straightness={metrics.get('mouseStraightness', 0)}, Sharp Turns={metrics.get('mouseSharpTurns', 0)}, Jitter={metrics.get('mouseLateralJitter', 0)}px",
+            "baseline": "Organic jittered human cursor path (>0.45px)",
+            "zScore": 4.9,
+            "contribution": 0.84,
+            "desc": cursor_bot_desc
+        })
+
+    bot_detected = is_bot_replay or is_synthetic_click or is_zero_hesitation or is_bot_pin or is_impossible_spatial or is_bot_cursor
 
     # 2. Multi-Modal Vector Fusion
     mouse_vel = metrics.get("mouseAvgVelocity", 0) or 0
@@ -142,13 +160,15 @@ def fuse_risk_signals(
     has_resp = raw_response is not None and float(raw_response) > 0
     has_spatial = (dist_time_ratio or 0) > 0
     has_pin = pin_len >= 2
+    has_mouse = mouse_vel > 0 or (metrics.get("mousePointCount", 0) or 0) >= 4
+    has_keys = k_count >= 5 or (k_count >= 3 and (keystroke_score >= 0.45 or (metrics.get("typingSpeedCps") or 0) >= 6.8))
 
-    if k_count >= 5 and mouse_vel > 0:
+    if has_keys and has_mouse:
         w_k = 0.42
         w_s = 0.18 if has_spatial else 0.0
-        w_m = 0.20
-        w_c = 0.08 if has_clicks else 0.0
-        w_r = 0.07 if has_resp else 0.0
+        w_m = 0.22
+        w_c = 0.07 if has_clicks else 0.0
+        w_r = 0.06 if has_resp else 0.0
         w_p = 0.25 if has_pin else 0.0
         total_w = w_k + w_s + w_m + w_c + w_r + w_p
         raw_fusion = (
@@ -159,7 +179,7 @@ def fuse_risk_signals(
             w_r * response_score +
             w_p * pin_score
         ) / total_w
-    elif k_count >= 5:
+    elif has_keys:
         w_k = 0.58
         w_s = 0.20 if has_spatial else 0.0
         w_m = 0.08
@@ -177,14 +197,37 @@ def fuse_risk_signals(
         ) / total_w
     elif has_pin:
         raw_fusion = 0.65 * pin_score + 0.20 * mouse_score + 0.15 * click_score
-    elif has_clicks and mouse_vel > 0:
-        raw_fusion = 0.40 * mouse_score + 0.35 * click_score + (0.25 * response_score if has_resp else 0.25 * 0.10)
-        raw_fusion = min(0.35, raw_fusion)
-    elif mouse_vel > 0:
-        raw_fusion = (0.15 * keystroke_score) + (0.40 * mouse_score) + (0.45 * 0.10)
-        raw_fusion = min(0.22, raw_fusion)
+    elif has_clicks and has_mouse:
+        raw_fusion = 0.50 * mouse_score + 0.30 * click_score + (0.20 * response_score if has_resp else 0.02)
+        if mouse_score < 0.45 and click_score < 0.45 and response_score < 0.45:
+            raw_fusion = min(0.35, raw_fusion)
+    elif has_mouse:
+        raw_fusion = (0.15 * keystroke_score) + (0.70 * mouse_score) + (0.15 * 0.10)
+        if mouse_score < 0.45:
+            raw_fusion = min(0.22, raw_fusion)
     else:
         raw_fusion = 0.10
+
+    # Dominant Modality Peak Preservation:
+    # A severe high-risk anomaly on typing speed, spatial reach, cursor geometry, or PIN must not be diluted below threshold
+    active_peaks = []
+    if has_keys:
+        active_peaks.append(keystroke_score)
+    if has_spatial and k_count >= 4:
+        active_peaks.append(spatial_score)
+    if has_mouse:
+        active_peaks.append(mouse_score)
+    if has_pin:
+        active_peaks.append(pin_score)
+    if has_clicks:
+        active_peaks.append(click_score)
+
+    if active_peaks:
+        peak_score = max(active_peaks)
+        if peak_score >= 0.78:
+            raw_fusion = max(raw_fusion, min(0.96, 0.72 + (peak_score - 0.78) * 0.90))
+        elif peak_score >= 0.50:
+            raw_fusion = max(raw_fusion, 0.43 + (peak_score - 0.50) * 0.82)
 
     # Incorporate context fraud signals (paste injection / tab switching / rush exfiltration)
     if context_score >= 0.40:
@@ -234,6 +277,10 @@ def fuse_risk_signals(
             reason_codes.append("SYNTHETIC_PIN_INJECTION")
         if is_impossible_spatial:
             reason_codes.append("IMPOSSIBLE_KEY_DISTANCE_TIMING")
+        if is_bot_cursor:
+            reason_codes.append("BOT_CURSOR_DETECTED")
+            if cursor_bot_code:
+                reason_codes.append(cursor_bot_code)
         if not reason_codes:
             reason_codes.append("BOT_REPLAY_DETECTED")
         reason_codes.append("SYNTHETIC_TIMING_CADENCE")
