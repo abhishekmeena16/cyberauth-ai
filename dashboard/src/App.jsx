@@ -84,13 +84,44 @@ function getUserCadenceTag(u) {
   return 'Calibrated';
 }
 
-export default function App() {
-  // Top-Level Application Flow Mode: 'landing' | 'login' | 'app'
-  const [viewMode, setViewMode] = useState('landing');
+const STORAGE_KEYS = {
+  VIEW_MODE: 'cyberauth_viewMode',
+  ACTIVE_PAGE: 'cyberauth_activePage',
+  USER_ID: 'cyberauth_userId',
+  SESSION_ID: 'cyberauth_sessionId',
+  THEME: 'cyberauth_theme'
+};
 
-  // Navigation & Theme
-  const [activePage, setActivePage] = useState('overview'); // 'overview' | 'cards' | 'transfer' | 'passbook' | 'sip' | 'cashbacks' | 'loans' | 'calibration' | 'soc' | 'benchmark' | 'compliance'
-  const [theme, setTheme] = useState('combo'); // 'combo' | 'dark' | 'light'
+const VALID_PAGES = new Set([
+  'overview', 'cards', 'transfer', 'passbook', 'sip',
+  'cashbacks', 'loans', 'calibration', 'soc', 'benchmark', 'compliance'
+]);
+
+function readSavedStorage(key, fallback) {
+  try {
+    const val = window.localStorage.getItem(key);
+    return val || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export default function App() {
+  // Top-Level Application Flow Mode: 'landing' | 'login' | 'app' (persisted across refresh)
+  const [viewMode, setViewMode] = useState(() => {
+    const saved = readSavedStorage(STORAGE_KEYS.VIEW_MODE, 'landing');
+    return (saved === 'app' || saved === 'login' || saved === 'landing') ? saved : 'landing';
+  });
+
+  // Navigation & Theme (persisted across refresh)
+  const [activePage, setActivePage] = useState(() => {
+    const saved = readSavedStorage(STORAGE_KEYS.ACTIVE_PAGE, 'overview');
+    return VALID_PAGES.has(saved) ? saved : 'overview';
+  });
+  const [theme, setTheme] = useState(() => {
+    const saved = readSavedStorage(STORAGE_KEYS.THEME, 'combo');
+    return (saved === 'combo' || saved === 'dark' || saved === 'light') ? saved : 'combo';
+  });
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   // Core User & Session State
@@ -146,7 +177,11 @@ export default function App() {
   });
 
   const sdkRef = useRef(null);
-  const [navTrail, setNavTrail] = useState(['overview']);
+  const [navTrail, setNavTrail] = useState(() => {
+    const savedPage = readSavedStorage(STORAGE_KEYS.ACTIVE_PAGE, 'overview');
+    const validPage = VALID_PAGES.has(savedPage) ? savedPage : 'overview';
+    return validPage === 'transfer' ? ['overview', 'transfer'] : [validPage];
+  });
   const tabEnterTimeRef = useRef(Date.now());
 
   // 2FA OTP Login Modal State
@@ -189,26 +224,67 @@ export default function App() {
     }
   };
 
-  // Initialize System & Load Users
+  // Persist active view, tab, theme, and session identity across browser refreshes
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.VIEW_MODE, viewMode);
+      window.localStorage.setItem(STORAGE_KEYS.ACTIVE_PAGE, activePage);
+      window.localStorage.setItem(STORAGE_KEYS.THEME, theme);
+    } catch {
+      // Ignore storage access errors in restricted modes
+    }
+  }, [viewMode, activePage, theme]);
+
+  useEffect(() => {
+    try {
+      if (currentUser?.id) window.localStorage.setItem(STORAGE_KEYS.USER_ID, currentUser.id);
+      if (currentSession?.sessionId) window.localStorage.setItem(STORAGE_KEYS.SESSION_ID, currentSession.sessionId);
+    } catch {
+      // Ignore storage access errors in restricted modes
+    }
+  }, [currentUser?.id, currentSession?.sessionId]);
+
+  // Initialize System & Restore Active User / Session
   useEffect(() => {
     async function init() {
       try {
-        const userList = await getUsers();
+        const [userList, sList, aLogs, smsList] = await Promise.all([
+          getUsers(),
+          getSessions().catch(() => []),
+          getAuditLogs().catch(() => []),
+          getSmsNotifications().catch(() => [])
+        ]);
+
         setUsers(userList || []);
+        setSessions((sList || []).filter(Boolean));
+        setAuditLogs(aLogs || []);
+        if (Array.isArray(smsList)) {
+          setSmsNotifications(smsList);
+        }
+
         if (userList && userList.length > 0) {
-          const initialUser = userList[0];
-          setCurrentUser(initialUser);
-          loadBankingData(initialUser.id);
-          const authRes = await loginUser(initialUser.id);
-          if (authRes?.session) {
-            setCurrentSession(authRes.session);
-            setSelectedSocSessionId(authRes.session.sessionId);
+          const savedUserId = readSavedStorage(STORAGE_KEYS.USER_ID, '');
+          const savedSessionId = readSavedStorage(STORAGE_KEYS.SESSION_ID, '');
+          const targetUser = userList.find(u => u.id === savedUserId) || userList[0];
+
+          setCurrentUser(targetUser);
+          loadBankingData(targetUser.id);
+
+          const restoredSession = (sList || []).find(
+            s => s && s.sessionId === savedSessionId && s.userId === targetUser.id && s.riskStatus !== 'BLOCKED' && s.tier !== 'high'
+          );
+
+          if (restoredSession) {
+            setCurrentSession(restoredSession);
+            setSelectedSocSessionId(restoredSession.sessionId);
+          } else {
+            const authRes = await loginUser(targetUser.id);
+            if (authRes?.session) {
+              setCurrentSession(authRes.session);
+              setSelectedSocSessionId(authRes.session.sessionId);
+            }
           }
         }
-        const sList = await getSessions();
-        setSessions(sList || []);
-        const aLogs = await getAuditLogs();
-        setAuditLogs(aLogs || []);
       } catch (err) {
         console.error('Initialization error:', err);
       }
@@ -384,6 +460,42 @@ export default function App() {
     loadBankingData(user.id);
     setViewMode('app');
     setActivePage('overview');
+  };
+
+  // Logout handler clears persisted session view
+  const handleLogout = () => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.VIEW_MODE, 'landing');
+      window.localStorage.removeItem(STORAGE_KEYS.USER_ID);
+      window.localStorage.removeItem(STORAGE_KEYS.SESSION_ID);
+      window.localStorage.removeItem(STORAGE_KEYS.ACTIVE_PAGE);
+    } catch {
+      // Ignore storage access errors
+    }
+    setStepUpChallenge(null);
+    setTransferFeedback(null);
+    setViewMode('landing');
+  };
+
+  // Recover / Reset healthy session after an attack simulation or security block
+  const handleResetSession = async () => {
+    if (!currentUser?.id) return;
+    try {
+      const authRes = await loginUser(currentUser.id);
+      if (authRes?.session) {
+        setCurrentSession(authRes.session);
+        setSelectedSocSessionId(authRes.session.sessionId);
+      }
+      setStepUpChallenge(null);
+      setTransferFeedback({
+        type: 'success',
+        title: 'Fresh Healthy Session Initialized',
+        message: 'Session risk restored to LOW (Stage 1: PIN Only). Continuous behavioral monitoring is active.'
+      });
+      refreshSessions();
+    } catch (err) {
+      console.warn('Session reset failed:', err);
+    }
   };
 
   // User switching helper
@@ -713,10 +825,23 @@ export default function App() {
     return (
       <LandingPage
         onLoginClick={() => setViewMode('login')}
-        onExploreDemo={() => {
-          if (users.length > 0 && !currentUser) {
-            setCurrentUser(users[0]);
-            loadBankingData(users[0].id);
+        onExploreDemo={async () => {
+          let activeUser = currentUser;
+          if (users.length > 0 && !activeUser) {
+            activeUser = users[0];
+            setCurrentUser(activeUser);
+            loadBankingData(activeUser.id);
+          }
+          if (activeUser && (!currentSession || currentSession.riskStatus === 'BLOCKED')) {
+            try {
+              const authRes = await loginUser(activeUser.id);
+              if (authRes?.session) {
+                setCurrentSession(authRes.session);
+                setSelectedSocSessionId(authRes.session.sessionId);
+              }
+            } catch (e) {
+              console.warn('Demo session init warning:', e);
+            }
           }
           setViewMode('app');
         }}
@@ -1016,7 +1141,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode('landing')}
+                onClick={handleLogout}
                 className={`py-1.5 rounded-lg text-xs font-semibold ${
                   theme === 'light'
                     ? 'bg-slate-200 hover:bg-slate-300 text-slate-700 border border-slate-300'
@@ -1098,7 +1223,7 @@ export default function App() {
             {/* Logout Button */}
             <button
               type="button"
-              onClick={() => setViewMode('landing')}
+              onClick={handleLogout}
               className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 theme === 'light'
                   ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
@@ -1147,6 +1272,7 @@ export default function App() {
                 onVerifyStepUp={handleVerifyStepUp}
                 onSimulateAttack={handleSimulateAttack}
                 onResetBalance={handleResetBalance}
+                onResetSession={handleResetSession}
                 stepUpChallenge={stepUpChallenge}
                 onCloseStepUp={() => setStepUpChallenge(null)}
                 isLoading={isTransferLoading}

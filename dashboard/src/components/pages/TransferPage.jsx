@@ -36,6 +36,7 @@ export default function TransferPage({
   onVerifyStepUp,
   onSimulateAttack,
   onResetBalance,
+  onResetSession,
   stepUpChallenge,
   onCloseStepUp,
   isLoading,
@@ -191,6 +192,29 @@ export default function TransferPage({
           </div>
         </div>
       </div>
+
+      {/* Blocked / High-Risk Session Recovery Banner */}
+      {(currentTier === 'high' || session?.riskStatus === 'BLOCKED') && onResetSession && (
+        <div className="p-4 rounded-xl bg-red-950/70 border border-red-500/50 text-red-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <ShieldX className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold text-sm">Session Security Block Active (Stage 3 High Risk)</div>
+              <div className="text-xs text-red-200/85 mt-0.5">
+                Outgoing transfers are paused on this session due to high-risk behavioral or attack simulation triggers.
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onResetSession}
+            className="px-3.5 py-2 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-500 text-white transition flex items-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Start Clean Session</span>
+          </button>
+        </div>
+      )}
 
       {/* Feedback Banner + Stage 3 Owner SMS Alert Dispatch Preview */}
       {feedback && (
@@ -713,16 +737,28 @@ export default function TransferPage({
                 </button>
               </div>
 
-              {onResetBalance && (
-                <button
-                  type="button"
-                  onClick={onResetBalance}
-                  className="w-full py-2 rounded-lg text-[11px] font-mono text-slate-400 hover:text-white bg-slate-900 hover:bg-slate-850 border border-slate-800 transition flex items-center justify-center gap-1.5 mt-2 cursor-pointer"
-                >
-                  <RotateCcw className="w-3 h-3 text-cyan-400" />
-                  <span>Reset All User Balances</span>
-                </button>
-              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+                {onResetSession && (
+                  <button
+                    type="button"
+                    onClick={onResetSession}
+                    className="w-full py-2 rounded-lg text-[11px] font-mono text-emerald-300 hover:text-white bg-emerald-950/50 hover:bg-emerald-900/60 border border-emerald-800/80 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3 text-emerald-400" />
+                    <span>Reset Clean Session</span>
+                  </button>
+                )}
+                {onResetBalance && (
+                  <button
+                    type="button"
+                    onClick={onResetBalance}
+                    className="w-full py-2 rounded-lg text-[11px] font-mono text-slate-400 hover:text-white bg-slate-900 hover:bg-slate-850 border border-slate-800 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3 text-cyan-400" />
+                    <span>Reset All User Balances</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>

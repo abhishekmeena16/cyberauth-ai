@@ -89,13 +89,13 @@ MIN_MODALITY_STDS = {
     "distanceTimeRatio": 14.0,
     "crossHandSpeedup": 0.25,
     "backspaceRatio": 0.06,
-    "mouseAvgVelocity": 0.18,
-    "mouseStraightness": 0.08,
-    "mouseJitter": 0.05,
-    "mouseCurvature": 0.18,
-    "mouseAcceleration": 0.025,
+    "mouseAvgVelocity": 0.55,
+    "mouseStraightness": 0.10,
+    "mouseJitter": 0.06,
+    "mouseCurvature": 0.40,
+    "mouseAcceleration": 0.03,
     "mousePauseCount": 1.2,
-    "mouseLateralJitter": 0.55,
+    "mouseLateralJitter": 0.65,
     "clickDwellMean": 14.0,
     "responseTimeMean": 55.0,
     "pinDwellMean": 15.0,
@@ -167,8 +167,10 @@ def detect_bot_cursor(metrics: dict) -> tuple[bool, str, str]:
     cv_val = sanitize_float(vel_cv, -1.0) if vel_cv is not None else -1.0
 
     # Pattern A: Piecewise straight segments connected by sharp turns without human micro-jitter
-    if sharp_turns >= 1 and (pts == 0 or (pts >= 5 and total_dist >= 90.0)):
-        if (lat_val >= 0 and lat_val < 0.35 and (lin_val >= 0.95 or lin_val == 0.0)) or (sharp_turns >= 2 and lat_val < 0.42):
+    if sharp_turns >= 1 and (pts == 0 or (pts >= 8 and total_dist >= 160.0)):
+        if (0.0 <= lat_val < 0.16 and (lin_val >= 0.985 or lin_val == 0.0) and (cv_val < 0.0 or cv_val < 0.14)) or (
+            sharp_turns >= 2 and 0.0 <= lat_val < 0.12
+        ):
             return (
                 True,
                 "BOT_CURSOR_SHARP_TURNS",
@@ -176,9 +178,9 @@ def detect_bot_cursor(metrics: dict) -> tuple[bool, str, str]:
             )
 
     # Pattern B: Single straight-line synthetic interpolation (no organic tremor)
-    if straightness >= 0.985 and pause_count == 0 and (pts >= 4 or vel > 1.1):
-        if lat_val < 0 or lat_val < 0.35:
-            if pts == 0 or total_dist >= 80.0 or total_dist == 0.0:
+    if straightness >= 0.993 and pause_count == 0 and (pts == 0 or (pts >= 8 and total_dist >= 160.0)):
+        if (0.0 <= lat_val < 0.14 and (cv_val < 0.0 or cv_val < 0.12)) or (lat_val < 0.0 and vel >= 1.5):
+            if pts == 0 or total_dist >= 160.0 or total_dist == 0.0:
                 return (
                     True,
                     "BOT_CURSOR_STRAIGHT_LINE",
@@ -186,7 +188,7 @@ def detect_bot_cursor(metrics: dict) -> tuple[bool, str, str]:
                 )
 
     # Pattern C: Zero-tremor constant-velocity cursor sweep
-    if pts >= 6 and total_dist >= 120.0 and vel > 0.20 and 0 <= lat_val < 0.25 and 0 <= cv_val < 0.08:
+    if pts >= 10 and total_dist >= 200.0 and vel > 0.25 and 0.0 <= lat_val < 0.12 and 0.0 <= cv_val < 0.06:
         return (
             True,
             "BOT_CURSOR_CONSTANT_VELOCITY",
@@ -742,29 +744,30 @@ class BaselineEngine:
 
         is_bot_cursor, _, bot_cursor_desc = detect_bot_cursor(metrics)
 
-        t_vel_m, t_vel_s = self._target(profile, "mouseAvgVelocity", vel if vel > 0 else None, 0.25)
-        z_vel = abs(vel - t_vel_m) / t_vel_s if vel > 0 else 0.3
+        t_vel_m, t_vel_s = self._target(profile, "mouseAvgVelocity", vel if vel > 0 else None, 0.65)
+        z_vel = abs(vel - t_vel_m) / max(0.55, t_vel_s) if vel > 0 else 0.2
 
-        t_curv, t_curv_s = self._target(profile, "mouseCurvature", curvature if curvature != 1.28 else None, 0.25)
-        z_curv = abs(curvature - t_curv) / t_curv_s if curvature > 0 else 0.2
+        t_curv, t_curv_s = self._target(profile, "mouseCurvature", curvature if curvature != 1.28 else None, 0.45)
+        z_curv = abs(curvature - t_curv) / max(0.40, t_curv_s) if curvature > 0 else 0.2
 
-        # Continuous human micro-jitter deficiency score (when enough samples recorded)
+        # Continuous human micro-jitter deficiency score (when sufficient travel recorded)
         jitter_penalty = 0.0
-        if lat_jitter is not None and (pts == 0 or pts >= 5):
+        if lat_jitter is not None and (pts == 0 or pts >= 8):
             lj = sanitize_float(lat_jitter, 1.2)
-            if lj < 0.45:
-                jitter_penalty += (0.45 - lj) * 3.5
-            if sharp_turns >= 1 and lj < 0.65:
-                jitter_penalty += 0.9 * sharp_turns
+            if lj < 0.22:
+                jitter_penalty += (0.22 - lj) * 3.0
+            if sharp_turns >= 2 and lj < 0.28:
+                jitter_penalty += 0.35 * sharp_turns
+            jitter_penalty = min(0.85, jitter_penalty)
 
         hover_penalty = 0.0
-        if hover_pause == 0 and (metrics.get("clickCount", 0) or 0) >= 2 and vel > 0.8:
-            hover_penalty = 0.6
+        if hover_pause == 0 and (metrics.get("clickCount", 0) or 0) >= 2 and vel > 1.0:
+            hover_penalty = 0.35
 
         if is_bot_cursor:
             dist = 4.6
         else:
-            dist = z_vel * 0.45 + (1.0 - straightness) * 0.15 + z_curv * 0.20 + jitter_penalty + hover_penalty
+            dist = min(1.85, min(z_vel, 3.0) * 0.22 + (1.0 - straightness) * 0.10 + min(z_curv, 2.5) * 0.15 + jitter_penalty + hover_penalty)
 
         score = float(np.clip(stable_sigmoid(1.4 * (dist - 1.8)), 0.03, 0.98))
 

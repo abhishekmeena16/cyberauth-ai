@@ -663,7 +663,7 @@ export class CyberAuthSDK {
       const dy = pt.y - prev.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
 
-      if (dist >= 2.0 && dist < 2500) {
+      if (dist >= 3.0 && dist < 2500) {
         spatialPts.push(pt);
         totalDist += dist;
         const v = dist / dt;
@@ -680,10 +680,6 @@ export class CyberAuthSDK {
           if (diff > 0.75) {
             directionChanges += 1;
           }
-          // Sharp geometric corner (>32 deg in a single rapid transit step > 5px)
-          if (diff >= 0.56 && dist >= 5.0 && dt < 90) {
-            sharpTurnCount += 1;
-          }
         }
         prevAngle = angle;
 
@@ -697,28 +693,76 @@ export class CyberAuthSDK {
       }
     }
 
-    // Perpendicular lateral tremor/jitter & piecewise segment linearity
-    // Median perpendicular distance excludes sharp corner vertices so bots with sharp corners cannot fake jitter!
-    const nonCornerPerpDists = [];
-    const segmentCosines = [];
-    for (let i = 1; i < spatialPts.length - 1; i++) {
-      const a = spatialPts[i - 1];
-      const b = spatialPts[i];
-      const c = spatialPts[i + 1];
+    // Build macro trajectory anchors (~28px spacing) to ignore integer-pixel staircases
+    // and detect true bot sharp corners (rapid straight-in / straight-out without deceleration)
+    const macroPts = [];
+    if (spatialPts.length > 0) {
+      macroPts.push(spatialPts[0]);
+      for (let i = 1; i < spatialPts.length; i++) {
+        const last = macroPts[macroPts.length - 1];
+        const cur = spatialPts[i];
+        const mDist = Math.hypot(cur.x - last.x, cur.y - last.y);
+        if (mDist >= 28.0) {
+          macroPts.push(cur);
+        }
+      }
+    }
+
+    for (let i = 1; i < macroPts.length - 1; i++) {
+      const a = macroPts[i - 1];
+      const b = macroPts[i];
+      const c = macroPts[i + 1];
       const vx1 = b.x - a.x;
       const vy1 = b.y - a.y;
       const vx2 = c.x - b.x;
       const vy2 = c.y - b.y;
-      const len1 = Math.sqrt(vx1 * vx1 + vy1 * vy1);
-      const len2 = Math.sqrt(vx2 * vx2 + vy2 * vy2);
+      const len1 = Math.hypot(vx1, vy1);
+      const len2 = Math.hypot(vx2, vy2);
+      const dt1 = Math.max(1, b.t - a.t);
+      const dt2 = Math.max(1, c.t - b.t);
+      const v1 = len1 / dt1;
+      const v2 = len2 / dt2;
+      if (len1 >= 26.0 && len2 >= 26.0 && v1 >= 0.22 && v2 >= 0.22) {
+        const cosCorner = Math.max(-1, Math.min(1, (vx1 * vx2 + vy1 * vy2) / (len1 * len2)));
+        const turnAngle = Math.acos(cosCorner);
+        const speedRatio = Math.max(v1, v2) / Math.max(0.05, Math.min(v1, v2));
+        // Synthetic piecewise polyline bots hold relatively uniform speed through crisp geometric corners
+        if (turnAngle >= 0.68 && dt2 < 260 && speedRatio < 2.2) {
+          sharpTurnCount += 1;
+        }
+      }
+    }
+
+    // Perpendicular lateral tremor/jitter & segment linearity measured across adaptive >=24px chords
+    // (short 6px integer CSS-pixel windows yield ~0px sagitta even for curved human trackpad paths)
+    const nonCornerPerpDists = [];
+    const segmentCosines = [];
+    for (let i = 1; i < spatialPts.length - 1; i++) {
+      let leftIdx = i - 1;
+      while (leftIdx > 0 && Math.hypot(spatialPts[i].x - spatialPts[leftIdx].x, spatialPts[i].y - spatialPts[leftIdx].y) < 14.0) {
+        leftIdx--;
+      }
+      let rightIdx = i + 1;
+      while (rightIdx < spatialPts.length - 1 && Math.hypot(spatialPts[rightIdx].x - spatialPts[i].x, spatialPts[rightIdx].y - spatialPts[i].y) < 14.0) {
+        rightIdx++;
+      }
+
+      const a = spatialPts[leftIdx];
+      const b = spatialPts[i];
+      const c = spatialPts[rightIdx];
+      const vx1 = b.x - a.x;
+      const vy1 = b.y - a.y;
+      const vx2 = c.x - b.x;
+      const vy2 = c.y - b.y;
+      const len1 = Math.hypot(vx1, vy1);
+      const len2 = Math.hypot(vx2, vy2);
       const chordDx = c.x - a.x;
       const chordDy = c.y - a.y;
-      const chordLen = Math.sqrt(chordDx * chordDx + chordDy * chordDy);
+      const chordLen = Math.hypot(chordDx, chordDy);
 
-      if (len1 > 0 && len2 > 0 && chordLen >= 6.0) {
+      if (len1 > 0 && len2 > 0 && chordLen >= 22.0) {
         const cosTheta = Math.max(-1, Math.min(1, (vx1 * vx2 + vy1 * vy2) / (len1 * len2)));
         const angleRad = Math.acos(cosTheta);
-        // Evaluate straightness / jitter along non-corner points (turn < 25 deg)
         if (angleRad < 0.44) {
           segmentCosines.push(cosTheta);
           const perpDist = Math.abs(chordDx * (a.y - b.y) - (a.x - b.x) * chordDy) / chordLen;
@@ -727,13 +771,13 @@ export class CyberAuthSDK {
       }
     }
 
-    let mouseLateralJitter = 0;
-    if (nonCornerPerpDists.length > 0) {
+    let mouseLateralJitter = 1.1;
+    if (nonCornerPerpDists.length > 0 && totalDist >= 65.0) {
       const sorted = [...nonCornerPerpDists].sort((x, y) => x - y);
       mouseLateralJitter = Math.round(sorted[Math.floor(sorted.length / 2)] * 1000) / 1000;
     }
 
-    const mouseSegmentLinearity = segmentCosines.length > 0
+    const mouseSegmentLinearity = (segmentCosines.length > 0 && totalDist >= 65.0)
       ? Math.round((segmentCosines.reduce((a, b) => a + b, 0) / segmentCosines.length) * 10000) / 10000
       : 0.90;
 

@@ -199,23 +199,24 @@ def fuse_risk_signals(
         raw_fusion = 0.65 * pin_score + 0.20 * mouse_score + 0.15 * click_score
     elif has_clicks and has_mouse:
         raw_fusion = 0.50 * mouse_score + 0.30 * click_score + (0.20 * response_score if has_resp else 0.02)
-        if mouse_score < 0.45 and click_score < 0.45 and response_score < 0.45:
-            raw_fusion = min(0.35, raw_fusion)
+        if not bot_detected and click_score < 0.45 and response_score < 0.45:
+            raw_fusion = min(0.32, raw_fusion)
     elif has_mouse:
         raw_fusion = (0.15 * keystroke_score) + (0.70 * mouse_score) + (0.15 * 0.10)
-        if mouse_score < 0.45:
-            raw_fusion = min(0.22, raw_fusion)
+        if not bot_detected:
+            raw_fusion = min(0.28, raw_fusion)
     else:
         raw_fusion = 0.10
 
     # Dominant Modality Peak Preservation:
-    # A severe high-risk anomaly on typing speed, spatial reach, cursor geometry, or PIN must not be diluted below threshold
+    # A severe high-risk anomaly on typing speed, spatial reach, cursor geometry, or PIN must not be diluted below threshold.
+    # Natural passive cursor speed fluctuations (without bot geometry) must never push passive browsing into step-up/block.
     active_peaks = []
     if has_keys:
         active_peaks.append(keystroke_score)
     if has_spatial and k_count >= 4:
         active_peaks.append(spatial_score)
-    if has_mouse:
+    if has_mouse and (is_bot_cursor or mouse_score >= 0.78):
         active_peaks.append(mouse_score)
     if has_pin:
         active_peaks.append(pin_score)
