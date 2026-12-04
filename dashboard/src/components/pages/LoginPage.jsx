@@ -14,6 +14,7 @@ import {
   Smartphone
 } from 'lucide-react';
 import { getThemeClasses } from '../../utils/themeStyles.js';
+import { loginWithCredentials } from '../../services/api.js';
 import ThemeToggle from '../ThemeToggle.jsx';
 
 export default function LoginPage({
@@ -65,19 +66,10 @@ export default function LoginPage({
     setErrorMsg('');
 
     try {
-      const res = await fetch('/api/v1/auth/login-credentials', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          identifier: identifier.trim(),
-          password: password.trim()
-        })
+      const data = await loginWithCredentials({
+        identifier: identifier.trim(),
+        password: password.trim()
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Authentication failed. Please verify credentials.');
-      }
 
       if (data?.user && data?.session) {
         onLoginSuccess(data.user, data.session);

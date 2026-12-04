@@ -9,7 +9,7 @@ import http from 'http';
 import cors from 'cors';
 import { WebSocketServer, WebSocket } from 'ws';
 import { db } from './db.js';
-import { scoreSessionWindow, scorePinBehavior, fetchBenchmarkMetrics, simulateImpostorAttack, enrollUserProfile, scorePaymentTransaction } from './riskClient.js';
+import { scoreSessionWindow, scorePinBehavior, fetchBenchmarkMetrics, simulateImpostorAttack, enrollUserProfile, resetMlUserProfile, scorePaymentTransaction } from './riskClient.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -55,6 +55,17 @@ wss.on('connection', (ws) => {
   } catch (err) {
     console.warn('[WS] Initial sync error:', err.message);
   }
+});
+
+// 0. Root status banner for cloud platform probes
+app.get('/', (req, res) => {
+  res.json({
+    status: 'ok',
+    service: 'CyberAuth Core API & WebSocket Gateway',
+    health: '/health',
+    apiPrefix: '/api/v1',
+    websocket: '/ws/risk-feed'
+  });
 });
 
 // 1. Health check
@@ -239,10 +250,15 @@ app.get('/api/v1/banking/loans', (req, res) => {
 
 app.post('/api/v1/banking/loans/apply', (req, res) => {
   const { userId, loanType, amount, tenureMonths, goldGrams, title } = req.body || {};
-  if (!userId || !amount) {
-    return res.status(400).json({ error: 'Missing required loan parameters' });
+  const numAmount = Number(amount);
+  const numTenure = Number(tenureMonths || 36);
+  if (!userId || !Number.isFinite(numAmount) || numAmount <= 0 || numAmount > 500000) {
+    return res.status(400).json({ error: 'Loan amount must be a positive number up to $500,000.' });
   }
-  const result = db.applyLoan(userId, { loanType, amount, tenureMonths, goldGrams, title });
+  if (!Number.isFinite(numTenure) || numTenure < 3 || numTenure > 360) {
+    return res.status(400).json({ error: 'Loan tenure must be between 3 and 360 months.' });
+  }
+  const result = db.applyLoan(userId, { loanType, amount: numAmount, tenureMonths: numTenure, goldGrams, title });
   broadcastRiskEvent({
     type: 'BALANCES_RESET',
     users: db.getUsers()
@@ -254,6 +270,9 @@ app.post('/api/v1/banking/loans/pay-emi', (req, res) => {
   const { userId, loanId, amount } = req.body || {};
   if (!userId || !loanId) {
     return res.status(400).json({ error: 'Missing userId or loanId' });
+  }
+  if (amount !== undefined && amount !== null && (!Number.isFinite(Number(amount)) || Number(amount) <= 0)) {
+    return res.status(400).json({ error: 'EMI payment amount must be a positive number.' });
   }
   const result = db.payLoanEmi(userId, { loanId, amount });
   if (!result.success) {
@@ -744,6 +763,43 @@ function _executeDeferredTransfer(session, user, transferData) {
   });
 }
 
+/** Locks a session at Stage 3, logs an audit entry, dispatches an SMS alert, and returns a 403 block payload. */
+function _lockSessionWithSms(res, { session, sessionId, transferData, reasonCode, auditType, auditDetails, errorMsg, riskScore = 0.95 }) {
+  session.tier = 'high';
+  session.action = 'block';
+  session.riskStatus = 'BLOCKED';
+  session.riskScore = Math.max(session.riskScore || 0, riskScore);
+  session.reasonCodes = Array.from(new Set([reasonCode, ...(session.reasonCodes || [])]));
+  db._save();
+
+  db.logAudit({
+    type: auditType,
+    sessionId,
+    userId: session.userId,
+    riskScore: session.riskScore,
+    details: auditDetails
+  });
+
+  const smsNotification = db.sendSmsAlert({
+    userId: session.userId,
+    sessionId,
+    amount: transferData?.amount || 0,
+    recipient: transferData?.recipient || 'Beneficiary',
+    riskScore: session.riskScore,
+    reasonCodes: [reasonCode]
+  });
+
+  broadcastRiskEvent({ type: 'SESSION_LOCKED', sessionId, session, smsNotification });
+  broadcastRiskEvent({ type: 'SMS_ALERT_SENT', smsAlert: smsNotification, sessionId });
+
+  return res.status(403).json({
+    decision: 'block',
+    authStage: 'block_and_sms',
+    error: errorMsg,
+    smsNotification
+  });
+}
+
 // 5c. Stage 1 (Low Risk): PIN-Only Verification (No OTP needed) with PIN Keystroke Timing Analysis
 app.post('/api/v1/banking/verify-pin', async (req, res) => {
   const { sessionId, pin, pinMetrics, transferData } = req.body || {};
@@ -752,41 +808,48 @@ app.post('/api/v1/banking/verify-pin', async (req, res) => {
   if (!session) {
     return res.status(401).json({ error: 'Session expired or not found' });
   }
+  if (session.riskStatus === 'BLOCKED') {
+    return res.status(403).json({
+      decision: 'block',
+      authStage: 'block_and_sms',
+      error: 'Session is locked due to high-risk security violations.'
+    });
+  }
   const user = db.getUser(session.userId);
   if (!user) {
     return res.status(404).json({ error: 'User account not found' });
   }
 
   session.stepUpAttempts = (session.stepUpAttempts || 0) + 1;
-  if (session.stepUpAttempts > 3) {
-    session.tier = 'high';
-    session.action = 'block';
-    session.riskStatus = 'BLOCKED';
-    session.riskScore = 0.95;
+  const expectedPin = String(user.transactionPin || '1234');
+  if (String(pin || '').trim() !== expectedPin) {
+    if (session.stepUpAttempts >= 3) {
+      return _lockSessionWithSms(res, {
+        session,
+        sessionId,
+        transferData,
+        reasonCode: 'PIN_LOCKOUT_EXCEEDED',
+        auditType: 'PIN_LOCKED',
+        auditDetails: 'Session locked after 3 failed PIN verification attempts',
+        errorMsg: 'Session locked after 3 failed PIN attempts. Account owner notified via SMS.'
+      });
+    }
     db._save();
-    const smsNotification = db.sendSmsAlert({
-      userId: session.userId,
-      sessionId,
-      amount: transferData?.amount || 0,
-      recipient: transferData?.recipient || 'Beneficiary',
-      riskScore: 0.95,
-      reasonCodes: ['PIN_LOCKOUT_EXCEEDED']
-    });
-    broadcastRiskEvent({ type: 'SESSION_LOCKED', sessionId, session, smsNotification });
-    broadcastRiskEvent({ type: 'SMS_ALERT_SENT', smsAlert: smsNotification, sessionId });
-    return res.status(403).json({
-      decision: 'block',
-      authStage: 'block_and_sms',
-      error: 'Session locked after 3 failed PIN attempts. Account owner notified via SMS.',
-      smsNotification
+    const remaining = 3 - session.stepUpAttempts;
+    return res.status(400).json({
+      error: `Invalid Transaction PIN. ${remaining} attempts remaining.`
     });
   }
 
-  const expectedPin = String(user.transactionPin || '1234');
-  if (String(pin || '').trim() !== expectedPin) {
-    const remaining = 3 - session.stepUpAttempts;
-    return res.status(400).json({
-      error: `Invalid Transaction PIN. ${remaining > 0 ? `${remaining} attempts remaining.` : 'Account locked.'}`
+  if (session.stepUpAttempts > 3) {
+    return _lockSessionWithSms(res, {
+      session,
+      sessionId,
+      transferData,
+      reasonCode: 'PIN_LOCKOUT_EXCEEDED',
+      auditType: 'PIN_LOCKED',
+      auditDetails: 'Session locked after exceeding maximum failed PIN verification attempts',
+      errorMsg: 'Session locked after 3 failed PIN attempts. Account owner notified via SMS.'
     });
   }
 
@@ -878,77 +941,51 @@ app.post('/api/v1/banking/verify-stepup', async (req, res) => {
   if (!session) {
     return res.status(401).json({ error: 'Session expired or not found' });
   }
-  const user = db.getUser(session.userId);
-
-  session.stepUpAttempts = (session.stepUpAttempts || 0) + 1;
-
-  // Lock out session after 3 consecutive wrong PIN/OTP attempts -> Stage 3 Lock + SMS Alert
-  if (session.stepUpAttempts > 3) {
-    session.tier = 'high';
-    session.action = 'block';
-    session.riskStatus = 'BLOCKED';
-    session.riskScore = 0.95;
-    db._save();
-
-    db.logAudit({
-      type: 'STEP_UP_LOCKED',
-      sessionId,
-      userId: session.userId,
-      riskScore: 0.95,
-      details: 'Session locked after exceeding maximum failed PIN/OTP verification attempts'
-    });
-
-    const smsNotification = db.sendSmsAlert({
-      userId: session.userId,
-      sessionId,
-      amount: transferData?.amount || 0,
-      recipient: transferData?.recipient || 'Beneficiary',
-      riskScore: 0.95,
-      reasonCodes: ['STEP_UP_LOCKED_MAX_ATTEMPTS']
-    });
-
-    broadcastRiskEvent({ type: 'SESSION_LOCKED', sessionId, session, smsNotification });
-    broadcastRiskEvent({ type: 'SMS_ALERT_SENT', smsAlert: smsNotification, sessionId });
+  if (session.riskStatus === 'BLOCKED') {
     return res.status(403).json({
       decision: 'block',
       authStage: 'block_and_sms',
-      error: 'Session locked due to multiple failed verification attempts. Owner notified via SMS.',
-      smsNotification
+      error: 'Session is locked due to multiple failed attempts or high-risk violations.'
     });
   }
+  const user = db.getUser(session.userId);
+
+  session.stepUpAttempts = (session.stepUpAttempts || 0) + 1;
 
   // Validate PIN when three-stage medium flow is active or pin field is provided
   const enforcePin = Boolean(requirePinWithOtp || session.requirePinWithOtp || pin !== undefined);
   if (enforcePin) {
     const expectedPin = String(user?.transactionPin || '1234');
     if (String(pin || '').trim() !== expectedPin) {
+      if (session.stepUpAttempts >= 3) {
+        return _lockSessionWithSms(res, {
+          session,
+          sessionId,
+          transferData,
+          reasonCode: 'STEP_UP_LOCKED_MAX_ATTEMPTS',
+          auditType: 'STEP_UP_LOCKED',
+          auditDetails: 'Session locked after 3 failed Stage 2 PIN/OTP attempts',
+          errorMsg: 'Session locked after 3 failed verification attempts. Owner notified via SMS.'
+        });
+      }
+      db._save();
       const remaining = 3 - session.stepUpAttempts;
       return res.status(400).json({
-        error: `Invalid Transaction PIN. ${remaining > 0 ? `${remaining} attempts remaining.` : 'Account locked.'}`
+        error: `Invalid Transaction PIN. ${remaining} attempts remaining.`
       });
     }
     if (pinMetrics) {
       const pinEval = await scorePinBehavior({ userId: session.userId, sessionId, pinMetrics, enrollOnMatch: false });
       if (pinEval.tier === 'high') {
-        session.tier = 'high';
-        session.action = 'block';
-        session.riskStatus = 'BLOCKED';
-        session.riskScore = Math.max(0.93, pinEval.pinRiskScore || 0.94);
-        db._save();
-        const smsNotification = db.sendSmsAlert({
-          userId: session.userId,
+        return _lockSessionWithSms(res, {
+          session,
           sessionId,
-          amount: transferData?.amount || 0,
-          recipient: transferData?.recipient || 'Beneficiary',
-          riskScore: session.riskScore,
-          reasonCodes: ['SYNTHETIC_PIN_INJECTION']
-        });
-        broadcastRiskEvent({ type: 'SMS_ALERT_SENT', smsAlert: smsNotification, sessionId });
-        return res.status(403).json({
-          decision: 'block',
-          authStage: 'block_and_sms',
-          error: 'Automated/synthetic PIN timing detected during Stage 2 verification. Blocked & owner alerted via SMS.',
-          smsNotification
+          transferData,
+          reasonCode: 'SYNTHETIC_PIN_INJECTION',
+          auditType: 'TRANSACTION_BLOCKED',
+          auditDetails: 'Automated/synthetic PIN timing detected during Stage 2 verification',
+          errorMsg: 'Automated/synthetic PIN timing detected during Stage 2 verification. Blocked & owner alerted via SMS.',
+          riskScore: Math.max(0.93, pinEval.pinRiskScore || 0.94)
         });
       }
     }
@@ -957,9 +994,21 @@ app.post('/api/v1/banking/verify-stepup', async (req, res) => {
   // Valid standard OTP is 123456
   const cleanOtp = String(otp || '').trim();
   if (cleanOtp !== '123456') {
+    if (session.stepUpAttempts >= 3) {
+      return _lockSessionWithSms(res, {
+        session,
+        sessionId,
+        transferData,
+        reasonCode: 'STEP_UP_LOCKED_MAX_ATTEMPTS',
+        auditType: 'STEP_UP_LOCKED',
+        auditDetails: 'Session locked after 3 failed OTP verification attempts',
+        errorMsg: 'Session locked after 3 failed verification attempts. Owner notified via SMS.'
+      });
+    }
+    db._save();
     const remaining = 3 - session.stepUpAttempts;
     return res.status(400).json({
-      error: `Invalid verification code. ${remaining > 0 ? `${remaining} attempts remaining.` : 'Account locked.'}`
+      error: `Invalid verification code. ${remaining} attempts remaining.`
     });
   }
 
@@ -1053,9 +1102,34 @@ app.post('/api/v1/users/:userId/enroll', async (req, res) => {
   }
 });
 
-// 7. Reset User Account Balances
-app.post('/api/v1/banking/reset-balances', (req, res) => {
+// 6c. Reset Learned Typist Definition / Behavioral Profile (Single User or All Users)
+app.post('/api/v1/users/reset-profiles', async (req, res) => {
   try {
+    const { userId } = req.body || {};
+    await resetMlUserProfile(userId || null);
+    const updated = db.resetUserProfiles(userId || null);
+    const updatedList = db.getUsers();
+    broadcastRiskEvent({
+      type: 'BALANCES_RESET',
+      users: updatedList
+    });
+    res.json({
+      status: 'reset',
+      message: userId
+        ? 'User behavioral profile reset to Adaptive / Learning.'
+        : 'All user typist profiles reset cleanly to Adaptive / Learning.',
+      user: userId ? updated : null,
+      users: updatedList
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 7. Reset User Account Balances (also resets ML baselines in sync with DB)
+app.post('/api/v1/banking/reset-balances', async (req, res) => {
+  try {
+    await resetMlUserProfile(null);
     const updatedUsers = db.resetUserBalances();
     broadcastRiskEvent({
       type: 'BALANCES_RESET',
@@ -1063,7 +1137,7 @@ app.post('/api/v1/banking/reset-balances', (req, res) => {
     });
     res.json({
       status: 'ok',
-      message: 'User account balances reset successfully.',
+      message: 'User account balances and typist profiles reset successfully.',
       users: updatedUsers
     });
   } catch (err) {

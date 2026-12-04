@@ -12,6 +12,7 @@ Diagonal Mahalanobis Distance + Cosine PIN Muscle-Memory Matcher) across:
 """
 
 import math
+import threading
 import numpy as np
 from sklearn.ensemble import IsolationForest
 from sklearn.preprocessing import StandardScaler
@@ -50,7 +51,7 @@ DEFAULT_POPULATION_PRIORS = {
     "downDownMean": 240.0,
     "upUpMean": 238.0,
     "overlapRatio": 0.08,
-    "typingSpeedCps": 4.2,
+    "typingSpeedCps": 4.33,
     "keyDistanceMean": 3.4,
     "distanceTimeRatio": 55.0,
     "crossHandSpeedup": 1.15,
@@ -96,13 +97,31 @@ MIN_MODALITY_STDS = {
     "mouseAcceleration": 0.03,
     "mousePauseCount": 1.2,
     "mouseLateralJitter": 0.65,
-    "clickDwellMean": 14.0,
-    "responseTimeMean": 55.0,
+    "clickDwellMean": 48.0,
+    "responseTimeMean": 280.0,
     "pinDwellMean": 15.0,
     "pinInterKeyMean": 45.0,
     "pinTotalDurationMs": 180.0,
     "pinTypingSpeed": 0.9,
 }
+
+
+def classify_typing_speed_band(cpm: float) -> tuple[str, str]:
+    """
+    Categorizes typing speed in characters per minute (5 chars/word):
+      - Slow Typist: ~125 chars/min (25 WPM), < 240 CPM
+      - Balanced Typist: 240 - 280 chars/min (48 - 56 WPM)
+      - Fast Typist: 280 - 400 chars/min (56 - 80 WPM)
+    """
+    if cpm <= 0:
+        return "Balanced Typist", "240-280 chars/min"
+    if cpm < 240:
+        return "Slow Typist", "~125 chars/min (25 WPM)"
+    if cpm <= 280:
+        return "Balanced Typist", "240-280 chars/min"
+    if cpm <= 400:
+        return "Fast Typist", "280-400 chars/min"
+    return "Fast Typist (>400 CPM)", "280-400+ chars/min"
 
 
 def stable_sigmoid(x: float) -> float:
@@ -225,6 +244,7 @@ class UserProfile:
         self.stds = {}
         self.scaler = None
         self.isolation_forest = None
+        self._model_pair = None
         self.is_enrolled = False
 
         # Dedicated PIN muscle-memory signature history
@@ -239,6 +259,7 @@ class UserProfile:
         self.stds = {}
         self.scaler = None
         self.isolation_forest = None
+        self._model_pair = None
         self.is_enrolled = False
         self.pin_history = []
         self.pin_signature_mean = None
@@ -284,10 +305,25 @@ class UserProfile:
                     for old, new in zip(self.pin_signature_mean, norm_vec)
                 ]
 
-    def add_sample(self, feature_dict: dict):
+    def _fit_isolation_forest(self, history_snapshot: list[dict]):
+        """Fits StandardScaler + 60-tree Isolation Forest over a snapshot of behavioral vectors."""
+        X = np.array([[s[k] for k in VECTOR_FEATURES] for s in history_snapshot], dtype=float)
+        # Subtle regularization noise prevents singular scaling on stationary dimensions
+        rng = np.random.default_rng(42)
+        X_reg = X + rng.normal(0.0, 1e-3, X.shape)
+        scaler = StandardScaler()
+        X_scaled = scaler.fit_transform(X_reg)
+        iso = IsolationForest(n_estimators=60, contamination=0.08, random_state=42)
+        iso.fit(X_scaled)
+        self._model_pair = (scaler, iso)
+        self.scaler = scaler
+        self.isolation_forest = iso
+        self.is_enrolled = True
+
+    def add_sample(self, feature_dict: dict, force_refit: bool = False, background_refit: bool = False):
         """
         Adds an interaction sample across all observed behavioral vector dimensions
-        and retrains the multi-dimensional StandardScaler + Isolation Forest.
+        and updates statistical moments / Isolation Forest without blocking hot scoring paths.
         """
         all_keys = list(dict.fromkeys(VECTOR_FEATURES + ["mouseStraightness", "mouseJitter"]))
         clean_features = {}
@@ -326,19 +362,13 @@ class UserProfile:
                 calc_std = float(np.std(vals)) if len(vals) > 1 else float(max(1e-3, self.means[k]) * 0.18)
                 self.stds[k] = max(MIN_MODALITY_STDS.get(k, 5.0), calc_std)
 
-        # Fit StandardScaler + Full-Vector Isolation Forest when >= 3 samples exist
-        if len(self.features_history) >= 3:
-            X = np.array([[s[k] for k in VECTOR_FEATURES] for s in self.features_history], dtype=float)
-            # Subtle regularization noise prevents singular scaling on stationary dimensions
-            rng = np.random.default_rng(42)
-            X_reg = X + rng.normal(0.0, 1e-3, X.shape)
-            scaler = StandardScaler()
-            X_scaled = scaler.fit_transform(X_reg)
-            iso = IsolationForest(n_estimators=100, contamination=0.08, random_state=42)
-            iso.fit(X_scaled)
-            self.scaler = scaler
-            self.isolation_forest = iso
-            self.is_enrolled = True
+        # Fit StandardScaler + Full-Vector Isolation Forest at initial enrollment, explicit enroll, or periodic online updates
+        if len(self.features_history) >= 3 and (not self.is_enrolled or self.isolation_forest is None or force_refit or (self.sample_count % 8 == 0)):
+            snapshot = list(self.features_history)
+            if background_refit and self.is_enrolled and self.isolation_forest is not None and not force_refit:
+                threading.Thread(target=self._fit_isolation_forest, args=(snapshot,), daemon=True).start()
+            else:
+                self._fit_isolation_forest(snapshot)
 
     def project_vector(self, metrics: dict) -> np.ndarray:
         """Projects an incoming telemetry payload into the 21-dim trained vector space."""
@@ -364,12 +394,14 @@ class UserProfile:
 
     def get_vector_isolation_score(self, metrics: dict) -> float | None:
         """Scores an incoming interaction vector using the trained StandardScaler + IsolationForest."""
-        if self.isolation_forest is None or self.scaler is None:
+        pair = getattr(self, "_model_pair", None)
+        scaler, iso = pair if pair else (self.scaler, self.isolation_forest)
+        if iso is None or scaler is None:
             return None
         try:
             vec = self.project_vector(metrics)
-            X_scaled = self.scaler.transform([vec])
-            df_val = float(self.isolation_forest.decision_function(X_scaled)[0])
+            X_scaled = scaler.transform([vec])
+            df_val = float(iso.decision_function(X_scaled)[0])
             return float(np.clip(stable_sigmoid(-12.0 * df_val), 0.02, 0.98))
         except Exception:
             return None
@@ -394,12 +426,19 @@ class UserProfile:
         if dwell <= 0 and click <= 0 and pin_inter <= 0:
             return "Calibrating Keyboard Vector, Spatial Distance & Interaction Dynamics"
 
-        if dwell > 0 and dwell < 75 and flight < 130:
-            cadence = "Rapid Fluent Typist"
+        dd = self.means.get("downDownMean", 0)
+        eff_cps = cps if cps > 0 else (1000.0 / max(40.0, dd if dd > 0 else (dwell + flight)) if (dd > 0 or (dwell + flight) > 0) else 0.0)
+        cpm = round(eff_cps * 60)
+
+        if cpm > 0:
+            band_label, _ = classify_typing_speed_band(cpm)
+            cadence = f"{band_label} ({cpm} chars/min)"
+        elif dwell > 0 and dwell < 75 and flight < 130:
+            cadence = "Fast Typist (280-400 chars/min)"
         elif dwell > 125 or flight > 230:
-            cadence = "Deliberate Rhythmic Typist"
+            cadence = "Slow Typist (125 chars/min)"
         else:
-            cadence = "Balanced Cadence Typist"
+            cadence = "Balanced Typist (240-280 chars/min)"
 
         if vel > 0.60:
             nav = "High-Velocity Pointer"
@@ -411,8 +450,8 @@ class UserProfile:
             nav = "Keyboard Primary"
 
         extras = []
-        if cps > 0:
-            extras.append(f"Speed ~{cps:.1f} cps")
+        if eff_cps > 0:
+            extras.append(f"Speed ~{cpm} chars/min ({round(cpm / 5)} WPM)")
         if dist_ratio > 0:
             extras.append(f"Dist/Time ~{round(dist_ratio)}ms/u")
         if click > 0:
@@ -441,12 +480,12 @@ class BaselineEngine:
     def _target(self, profile: UserProfile, key: str, observed: float | None = None, first_sample_std_factor: float = 0.20) -> tuple[float, float]:
         """Returns (mean, std) anchoring to natural first observation while protecting against extreme initial speed anomalies."""
         if profile.sample_count == 0 and observed is not None and observed > 0:
-            # Do not blindly anchor a fresh un-enrolled account to an extreme high-speed burst
+            # Do not blindly anchor a fresh un-enrolled account to extreme bursts exceeding the 400 chars/min (6.67 cps) Fast Typist ceiling
             is_extreme_initial_key = (
-                (key == "typingSpeedCps" and observed >= 7.2) or
-                (key == "dwellTimeMean" and observed < 52.0) or
-                (key == "flightTimeMean" and observed < 90.0) or
-                (key == "downDownMean" and observed < 145.0)
+                (key == "typingSpeedCps" and observed >= 6.85) or
+                (key == "dwellTimeMean" and observed < 48.0) or
+                (key == "flightTimeMean" and observed < 85.0) or
+                (key == "downDownMean" and observed < 142.0)
             )
             if not is_extreme_initial_key:
                 t_mean = observed
@@ -454,9 +493,27 @@ class BaselineEngine:
                 return t_mean, t_std
 
         t_mean = profile.means.get(key, DEFAULT_POPULATION_PRIORS.get(key, 0.0))
-        t_std = max(MIN_MODALITY_STDS.get(key, 5.0), profile.stds.get(key, MIN_MODALITY_STDS.get(key, 10.0) * 1.4))
+        base_min = MIN_MODALITY_STDS.get(key, 5.0)
+        if profile.is_enrolled:
+            rel_map = {
+                "dwellTimeMean": 0.08,
+                "flightTimeMean": 0.085,
+                "downDownMean": 0.09,
+                "upUpMean": 0.09,
+                "typingSpeedCps": 0.12,
+            }
+        else:
+            rel_map = {
+                "dwellTimeMean": 0.18,
+                "flightTimeMean": 0.18,
+                "downDownMean": 0.18,
+                "upUpMean": 0.18,
+                "typingSpeedCps": 0.18,
+            }
+        rel_floor = abs(t_mean) * rel_map[key] if key in rel_map and t_mean > 0 else 0.0
+        t_std = max(base_min, rel_floor, profile.stds.get(key, base_min * 1.4))
         if not profile.is_enrolled:
-            t_std = max(t_std, MIN_MODALITY_STDS.get(key, 10.0) * 1.45)
+            t_std = max(t_std, base_min * 1.45, rel_floor * 1.15)
         return t_mean, t_std
 
     def compute_keystroke_anomaly(self, profile: UserProfile, metrics: dict) -> tuple[float, list[dict]]:
@@ -483,17 +540,22 @@ class BaselineEngine:
         raw_flight = metrics.get("flightTimeMean")
         is_suspicious_negative = (raw_dwell is not None and raw_dwell < 0) or (raw_flight is not None and raw_flight < 0)
 
-        t_dwell_mean, t_dwell_std = self._target(profile, "dwellTimeMean", dwell, 0.18)
-        t_flight_mean, t_flight_std = self._target(profile, "flightTimeMean", flight, 0.22)
+        t_dwell_mean, t_dwell_std = self._target(profile, "dwellTimeMean", dwell, 0.22)
+        t_flight_mean, t_flight_std = self._target(profile, "flightTimeMean", flight, 0.24)
         baseline_cps = profile.means.get("typingSpeedCps", DEFAULT_POPULATION_PRIORS["typingSpeedCps"])
-        if profile.sample_count == 0 and 0 < cps < 7.2:
+        if profile.sample_count == 0 and 0 < cps < 6.85:
             baseline_cps = cps
-        t_cps_s = max(0.55, min(1.05, profile.stds.get("typingSpeedCps", MIN_MODALITY_STDS["typingSpeedCps"])))
+        rel_cps_floor = max(0.50, baseline_cps * (0.12 if profile.is_enrolled else 0.18))
+        t_cps_s = max(rel_cps_floor, min(1.40, profile.stds.get("typingSpeedCps", MIN_MODALITY_STDS["typingSpeedCps"])))
 
         is_familiar_chunk = False
         is_deliberation_pause = False
+        is_fast_gentle_band = False
         speed_surge_z = 0.0
         speed_ratio = (cps / max(1.8, baseline_cps)) if cps > 0 else 1.0
+        raw_dwell_std = metrics.get("dwellTimeStd")
+        backspace_r = sanitize_float(metrics.get("backspaceRatio"), 0.0)
+        k_cnt = int(metrics.get("keystrokeCount", 0) or 0)
 
         if is_suspicious_negative:
             z_dwell = 10.0
@@ -501,7 +563,6 @@ class BaselineEngine:
             z_dd = 5.0
             z_speed = 4.0
         else:
-            raw_dwell_std = metrics.get("dwellTimeStd")
             has_human_jitter = (raw_dwell_std is not None and float(raw_dwell_std) >= 2.5)
 
             raw_z_dwell = abs(dwell - t_dwell_mean) / t_dwell_std if dwell > 0 else 0.4
@@ -519,24 +580,53 @@ class BaselineEngine:
                 flight > 0 and flight > t_flight_mean and flight <= 550.0 and
                 has_human_jitter and raw_z_dwell <= 1.2
             )
-            z_flight = raw_z_flight * 0.40 if is_deliberation_pause else raw_z_flight
+            z_flight = min(2.4, raw_z_flight * 0.35) if is_deliberation_pause else raw_z_flight
 
             # Down-Down cadence consistency
             if dd_mean > 0:
-                t_dd_m, t_dd_s = self._target(profile, "downDownMean", dd_mean if dd_mean >= 145.0 else None)
-                z_dd = abs(dd_mean - t_dd_m) / max(18.0, min(t_dd_s, 32.0))
+                t_dd_m, t_dd_s = self._target(profile, "downDownMean", dd_mean if dd_mean >= 142.0 else None, 0.22)
+                z_dd = abs(dd_mean - t_dd_m) / max(18.0, min(t_dd_s, max(38.0, t_dd_m * 0.24)))
+                if is_deliberation_pause:
+                    z_dd = min(2.4, z_dd * 0.40)
             else:
                 z_dd = 0.5 * (z_dwell + z_flight)
 
-            # Typing speed (CPS) deviation
+            # Typing speed (CPS) deviation & refined CPM cross-band transition rules:
+            # Slow (~125 chars/min / <240 CPM), Balanced (240-280 chars/min), Fast (280-400 chars/min)
+            is_field_editing = (backspace_r >= 0.35 or k_cnt < 6)
             if cps > 0:
                 z_speed = abs(cps - baseline_cps) / t_cps_s
-                # Explicitly flag high-speed bursts vs balanced/deliberate baselines
-                is_balanced_base = (baseline_cps <= 6.2 or t_flight_mean >= 120.0)
-                if is_balanced_base and (speed_ratio >= 1.65 or (cps >= 7.5 and dd_mean <= 145.0)):
-                    speed_surge_z = 2.65 + (speed_ratio - 1.65) * 3.0 + max(0.0, (cps - 7.5) * 0.40)
-                elif is_balanced_base and speed_ratio >= 1.38:
-                    speed_surge_z = 1.65 + (speed_ratio - 1.38) * 2.5
+                baseline_cpm = baseline_cps * 60.0
+                obs_cpm = cps * 60.0
+                is_slow_base = (baseline_cpm < 240.0)
+                is_balanced_base = (240.0 <= baseline_cpm <= 285.0)
+                is_fast_base = (baseline_cpm > 285.0)
+
+                if is_field_editing:
+                    z_speed = min(z_speed, 1.5)
+                elif is_fast_base and 215.0 <= obs_cpm <= 410.0 and speed_ratio >= 0.65:
+                    # Genuine Fast Typist slowing briefly within Balanced/Fast bounds shouldn't look like a bot attack
+                    is_fast_gentle_band = (raw_dwell_std is None or float(raw_dwell_std) >= 2.5)
+                    z_dwell = min(z_dwell, 1.45)
+                    z_flight = min(z_flight, 1.45)
+                    z_dd = min(z_dd, 1.45)
+                    z_speed = min(z_speed, 1.35)
+                elif not is_field_editing:
+                    if is_slow_base:
+                        if obs_cpm >= 280.0 or speed_ratio >= 1.75:
+                            speed_surge_z = 2.75 + max(0.0, speed_ratio - 1.75) * 2.5 + max(0.0, (obs_cpm - 280.0) / 110.0)
+                        elif obs_cpm >= 205.0 and speed_ratio >= 1.45:
+                            speed_surge_z = 1.85 + max(0.0, speed_ratio - 1.45) * 2.0
+                    elif is_balanced_base:
+                        if obs_cpm >= 360.0 or speed_ratio >= 1.52 or (cps >= 6.85 and dd_mean <= 142.0):
+                            speed_surge_z = 2.70 + max(0.0, speed_ratio - 1.52) * 2.6 + max(0.0, (obs_cpm - 360.0) / 90.0)
+                        elif obs_cpm > 295.0 and speed_ratio >= 1.25:
+                            speed_surge_z = 1.85 + max(0.0, speed_ratio - 1.25) * 2.0
+                    else:  # is_fast_base (280-400 chars/min)
+                        if obs_cpm >= 460.0 or speed_ratio >= 1.55 or (0 < obs_cpm <= 155.0):
+                            speed_surge_z = 3.20 + max(0.0, (obs_cpm - 460.0) / 110.0)
+                        elif obs_cpm >= 415.0 or (0 < obs_cpm < 215.0):
+                            speed_surge_z = 1.95
             else:
                 z_speed = 0.3
 
@@ -550,6 +640,13 @@ class BaselineEngine:
         if iso_prob is not None and dwell > 0 and flight > 0:
             blended = 0.62 * score + 0.38 * iso_prob
             score = float(np.clip(max(blended, score * 0.90) if speed_surge_z >= 2.2 else blended, 0.02, 0.98))
+
+        if is_fast_gentle_band and not is_suspicious_negative:
+            score = min(score, 0.44)
+
+        # Backspace-heavy field deletion/editing (e.g. clearing pre-filled receiver field) is not prose impostor typing
+        if backspace_r >= 0.35 and not is_suspicious_negative and (raw_dwell_std is None or float(raw_dwell_std) >= 2.5):
+            score = min(score, 0.22)
 
         explanations = []
         if dwell > 0 or is_suspicious_negative:
@@ -595,13 +692,16 @@ class BaselineEngine:
             })
         if cps > 0:
             base_cps = profile.means.get("typingSpeedCps", cps)
+            obs_cpm = round(cps * 60)
+            base_cpm = round(base_cps * 60)
+            band_name, _ = classify_typing_speed_band(obs_cpm)
             explanations.append({
-                "feature": "Typing Speed (CPS / WPM)",
-                "observed": f"{cps:.2f} cps ({round(cps*12)} WPM)",
-                "baseline": f"{base_cps:.2f} cps",
+                "feature": "Typing Speed (Chars/Min & WPM)",
+                "observed": f"{obs_cpm} chars/min ({round(obs_cpm / 5)} WPM • {cps:.2f} cps — {band_name})",
+                "baseline": f"{base_cpm} chars/min ({base_cps:.2f} cps)",
                 "zScore": round(float(z_speed), 2),
                 "contribution": round(float((z_speed - 1.0) * 0.12), 3),
-                "desc": f"Active typing rate {cps:.2f} chars/sec vs {base_cps:.2f} baseline"
+                "desc": f"Active typing rate {obs_cpm} chars/min ({round(obs_cpm / 5)} WPM) vs {base_cpm} chars/min baseline"
             })
 
         return score, explanations
@@ -627,7 +727,7 @@ class BaselineEngine:
 
         z_dtr = abs(dist_time_ratio - t_dtr_m) / t_dtr_s if dist_time_ratio > 0 else 0.3
         z_chs = abs(cross_speedup - t_chs_m) / t_chs_s if cross_speedup > 0 and "crossHandSpeedup" in profile.means else 0.3
-        z_bs = abs(backspace_ratio - t_bs_m) / t_bs_s if backspace_ratio >= 0 and "backspaceRatio" in profile.means else 0.2
+        z_bs = min(1.2, abs(backspace_ratio - t_bs_m) / max(0.30, t_bs_s)) if backspace_ratio >= 0 and "backspaceRatio" in profile.means else 0.2
 
         # Impossible spatial physics: large key reach (>2.5 units) traversed in < 12ms/unit with near-zero overlap
         is_impossible_physics = (key_dist_mean > 2.5 and 0 < dist_time_ratio < 10.0)
@@ -822,7 +922,7 @@ class BaselineEngine:
         if click_count == 0 or click_dwell <= 0:
             return 0.10, []
 
-        t_dwell, t_std = self._target(profile, "clickDwellMean", click_dwell, 0.28)
+        t_dwell, t_std = self._target(profile, "clickDwellMean", click_dwell, 0.45)
         is_synthetic_click = (click_dwell < 8.0 and click_count >= 1)
         is_zero_jitter_clicks = (click_std is not None and float(click_std) < 1.0 and click_count >= 3)
 
@@ -830,7 +930,9 @@ class BaselineEngine:
             z_click = 5.2
             dist = 4.5
         else:
-            z_click = abs(click_dwell - t_dwell) / t_std
+            # Real human clicks vary naturally from 12ms trackpad taps to 300ms click-and-hold selections
+            eff_std = max(48.0, t_std)
+            z_click = min(1.75, abs(click_dwell - t_dwell) / eff_std)
             dist = z_click
 
         score = float(np.clip(stable_sigmoid(1.3 * (dist - 1.8)), 0.02, 0.98))
@@ -859,14 +961,18 @@ class BaselineEngine:
         if resp_time <= 0:
             return 0.10, []
 
-        t_resp, t_std = self._target(profile, "responseTimeMean", resp_time, 0.30)
+        t_resp, t_std = self._target(profile, "responseTimeMean", resp_time, 0.50)
         is_zero_hesitation = (resp_time < 40.0)
 
         if is_zero_hesitation:
             z_resp = 4.8
             dist = 4.2
+        elif resp_time >= t_resp:
+            # Pausing longer (e.g. 1.5s-5s to read/edit beneficiary details) is natural human deliberation
+            z_resp = min(0.45, (resp_time - t_resp) / max(1500.0, t_resp * 2.5))
+            dist = z_resp
         else:
-            z_resp = abs(resp_time - t_resp) / t_std
+            z_resp = min(1.60, abs(resp_time - t_resp) / max(180.0, t_std))
             dist = z_resp
 
         score = float(np.clip(stable_sigmoid(1.3 * (dist - 1.8)), 0.02, 0.98))

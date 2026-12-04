@@ -303,7 +303,7 @@ export default function SocDashboard({
               </div>
             ) : (
               <div className="space-y-2 max-h-48 overflow-y-auto font-mono text-xs">
-                {smsNotifications.slice(0, 8).map((sms) => (
+                {Array.from(new Map(smsNotifications.filter(Boolean).map(s => [s.id, s])).values()).slice(0, 8).map((sms) => (
                   <div key={sms.id} className={`p-3 rounded-lg border border-rose-500/30 bg-rose-500/5 space-y-1`}>
                     <div className="flex items-center justify-between text-[10px]">
                       <span className="font-bold text-rose-500">TO: {sms.maskedPhone} ({sms.deliveryStatus})</span>

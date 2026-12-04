@@ -40,6 +40,7 @@ import {
   ShieldQuestion
 } from 'lucide-react';
 import { CyberAuthSDK } from '../sdk/cyberauth.js';
+import { BEHAVIOR_EVENT_ENDPOINT } from '../config/endpoints.js';
 import { 
   executeTransfer, 
   verifyStepUp, 
@@ -430,7 +431,7 @@ export default function BankingApp({ user, session, onSessionUpdate, onOpenLogin
     if (!session) return;
 
     const sdk = new CyberAuthSDK({
-      endpoint: '/api/v1/behavior/event',
+      endpoint: BEHAVIOR_EVENT_ENDPOINT,
       userId: user.id,
       sessionId: session.sessionId,
       flushInterval: 2500,

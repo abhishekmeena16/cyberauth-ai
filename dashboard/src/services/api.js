@@ -2,7 +2,7 @@
  * CyberAuth AI - Frontend API Service
  */
 
-const API_BASE = '/api/v1';
+import { API_BASE } from '../config/endpoints.js';
 
 export async function getUsers() {
   const res = await fetch(`${API_BASE}/users`);
@@ -177,6 +177,19 @@ export async function enrollUser(userId, { samples, pinSamples = null, resetExis
   const data = await res.json();
   if (!res.ok) {
     throw new Error(data.error || 'Failed to enroll behavioral profile');
+  }
+  return data;
+}
+
+export async function resetUserProfiles(userId = null) {
+  const res = await fetch(`${API_BASE}/users/reset-profiles`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userId })
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || 'Failed to reset user profile');
   }
   return data;
 }

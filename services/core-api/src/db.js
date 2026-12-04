@@ -220,10 +220,29 @@ class Datastore {
     this.data.transfers = [];
     this.logAudit({
       type: 'BALANCE_RESET',
-      details: 'All user account balances reset to initial starting values.'
+      details: 'All user account balances and behavioral profiles reset to initial starting values.'
     });
     this._save();
     return this.getUsers();
+  }
+
+  resetUserProfiles(userId = null) {
+    const targetIds = userId ? new Set([userId]) : null;
+    for (const user of this.data.users) {
+      if (!targetIds || targetIds.has(user.id)) {
+        user.enrolled = false;
+        user.cadenceProfile = 'Adaptive Profiling Active (Observing & Learning User Cadence)';
+      }
+    }
+    this.logAudit({
+      type: 'PROFILE_RESET',
+      userId: userId || 'all',
+      details: userId
+        ? `Reset learned typist baseline for ${userId} to Adaptive / Learning`
+        : 'Reset all user typist definitions cleanly to Adaptive / Learning'
+    });
+    this._save();
+    return userId ? this.getUser(userId) : this.getUsers();
   }
 
   createSession(userId) {
@@ -931,7 +950,10 @@ class Datastore {
     const loanStore = this._ensureUserLoans(userId);
     const user = this.getUser(userId);
     const numAmount = Number(amount);
-    const numTenure = Number(tenureMonths) || 36;
+    if (!Number.isFinite(numAmount) || numAmount <= 0) {
+      return { success: false, error: 'Loan amount must be a positive number' };
+    }
+    const numTenure = Math.max(3, Math.min(360, Number(tenureMonths) || 36));
     const loanId = `ln_${loanType}_${Date.now()}`;
 
     let rate = 8.5;
@@ -1000,7 +1022,10 @@ class Datastore {
     if (!loan) return { success: false, error: 'Loan not found' };
 
     const user = this.getUser(userId);
-    const payAmount = Number(amount) || loan.emiAmount;
+    const payAmount = amount !== undefined && amount !== null ? Number(amount) : loan.emiAmount;
+    if (!Number.isFinite(payAmount) || payAmount <= 0) {
+      return { success: false, error: 'Invalid EMI payment amount' };
+    }
 
     if (user && user.balance < payAmount) {
       return { success: false, error: 'Insufficient checking account funds to service EMI' };

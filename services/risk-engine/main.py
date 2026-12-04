@@ -64,6 +64,7 @@ class TelemetryMetrics(BaseModel):
     upUpStd: Optional[float] = None
     overlapRatio: Optional[float] = None
     typingSpeedCps: Optional[float] = None
+    typingSpeedCpm: Optional[float] = None
     typingSpeedWpm: Optional[float] = None
     backspaceRatio: Optional[float] = None
     # Spatial keyboard distance-time patterns
@@ -127,6 +128,10 @@ class EnrollRequest(BaseModel):
     resetExisting: Optional[bool] = False
 
 
+class ResetProfileRequest(BaseModel):
+    userId: Optional[str] = None
+
+
 class PinScoreRequest(BaseModel):
     userId: str = Field(..., min_length=1)
     sessionId: str = Field(..., min_length=1)
@@ -172,6 +177,7 @@ def _evaluate_all_modalities(profile, metrics_dict: dict) -> dict:
     )
 
 
+@app.get("/")
 @app.get("/health")
 def health_check():
     return {
@@ -191,8 +197,8 @@ def enroll_user(req: EnrollRequest):
     if req.resetExisting:
         profile.reset()
 
-    for sample in req.samples:
-        profile.add_sample(sample.model_dump())
+    for idx, sample in enumerate(req.samples):
+        profile.add_sample(sample.model_dump(), force_refit=(idx == len(req.samples) - 1))
 
     if req.pinSamples:
         for ps in req.pinSamples:
@@ -223,6 +229,18 @@ def enroll_user(req: EnrollRequest):
     }
 
 
+@app.post("/api/v1/reset-profile")
+def reset_user_profile(req: ResetProfileRequest):
+    """Resets one user's or all users' learned typing-speed & behavioral baselines cleanly."""
+    if req.userId:
+        if req.userId in engine.profiles:
+            engine.profiles[req.userId].reset()
+        return {"status": "reset", "scope": "single", "userId": req.userId}
+    engine.profiles.clear()
+    session_risk_cache.clear()
+    return {"status": "reset", "scope": "all"}
+
+
 @app.post("/api/v1/score")
 def score_window(req: ScoreWindowRequest):
     try:
@@ -237,7 +255,8 @@ def score_window(req: ScoreWindowRequest):
 
         eff_dd = metrics_dict.get("downDownMean") or ((metrics_dict.get("dwellTimeMean") or 0) + (metrics_dict.get("flightTimeMean") or 0))
         eff_cps = metrics_dict.get("typingSpeedCps") or (1000.0 / eff_dd if eff_dd > 10 else 0)
-        is_extreme_initial_surge = (eff_cps >= 7.2 or (0 < eff_dd < 140.0 and k_count >= 3))
+        # Protect cold-start baselines from initial bursts exceeding the 400 chars/min (6.67 cps) fast-typist ceiling
+        is_extreme_initial_surge = (eff_cps >= 6.85 or (0 < eff_dd < 142.0 and k_count >= 3))
 
         raw_dwell_val = metrics_dict.get("dwellTimeMean") or 0
         raw_flight_val = metrics_dict.get("flightTimeMean") or 0
@@ -270,7 +289,7 @@ def score_window(req: ScoreWindowRequest):
             not is_extreme_initial_surge and
             not evaluation.get("botDetected", False)
         ):
-            profile.add_sample(metrics_dict)
+            profile.add_sample(metrics_dict, background_refit=True)
             evaluation["cadenceDecision"] = profile.get_cadence_decision()
 
         response = {
@@ -699,5 +718,7 @@ def simulate_impostor(req: ImpostorSimRequest):
 
 
 if __name__ == "__main__":
+    import os
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    port = int(os.environ.get("PORT", 8000))
+    uvicorn.run(app, host="0.0.0.0", port=port)

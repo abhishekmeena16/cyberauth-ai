@@ -101,6 +101,15 @@ export function isSensitiveInput(target) {
   );
 }
 
+export function classifyTypistSpeedBand(cpm) {
+  const rate = Number(cpm) || 0;
+  if (rate <= 0) return { label: 'Calibrating', range: 'Chars / min' };
+  if (rate < 240) return { label: 'Slow Typist', range: '25 WPM × 5 = 125 chars/min' };
+  if (rate <= 280) return { label: 'Balanced Typist', range: '240–280 chars/min' };
+  if (rate <= 400) return { label: 'Fast Typist', range: '280–400 chars/min' };
+  return { label: 'Ultra-Fast Burst', range: '> 400 chars/min' };
+}
+
 export function classifyKey(event) {
   const key = event.key;
   if (!key) return 'special';
@@ -282,16 +291,18 @@ export class PinBiometricTracker {
 }
 
 export class CyberAuthSDK {
-  constructor({ endpoint, userId, sessionId, flushInterval = 2500, onTelemetry = null, getContextMetadata = null }) {
+  constructor({ endpoint, userId, sessionId, flushInterval = 2500, onTelemetry = null, onMouseLive = null, getContextMetadata = null }) {
     this.endpoint = endpoint;
     this.userId = userId;
     this.sessionId = sessionId;
     this.flushInterval = flushInterval;
     this.onTelemetry = onTelemetry;
+    this.onMouseLive = onMouseLive;
     this.getContextMetadata = getContextMetadata;
 
     this.keystrokes = [];
     this.mousePoints = [];
+    this._lastMouseLiveTs = 0;
     this.clicks = [];
     this.responseTimes = [];
     this.activeKeyDowns = new Map();
@@ -552,96 +563,15 @@ export class CyberAuthSDK {
 
     this.mousePoints.push({ x: e.clientX, y: e.clientY, t: now });
     if (this.mousePoints.length > 140) this.mousePoints.shift();
+
+    if (typeof this.onMouseLive === 'function' && this.mousePoints.length >= 2 && (now - this._lastMouseLiveTs >= 150)) {
+      this._lastMouseLiveTs = now;
+      this.onMouseLive(this._computeMouseKinematics(this.mousePoints));
+    }
   }
 
-  async flush() {
-    if (this.isFlushing || this.isPaused) return;
-    if (this.keystrokes.length === 0 && this.mousePoints.length < 2 && this.clicks.length === 0) return;
-
-    this.isFlushing = true;
-    const capturedKeys = [...this.keystrokes];
-    const capturedMouse = [...this.mousePoints];
-    const capturedClicks = [...this.clicks];
-    const capturedResponseTimes = [...this.responseTimes];
-    const capturedBackspaces = this.backspaceCount;
-    const capturedPastes = this.pasteCount;
-    const capturedFocusSwitches = this.focusSwitchCount;
-
-    this.keystrokes = [];
-    this.mousePoints = [];
-    this.clicks = [];
-    this.responseTimes = [];
-    this.backspaceCount = 0;
-    this.pasteCount = 0;
-
-    // 1. Keystroke Timing Vector (DU, UD, DD, UU, Rollover, Speed)
-    const dwellTimes = capturedKeys.map(k => k.dwellTime).filter(d => d > 0);
-    const flightTimes = capturedKeys.map(k => k.flightTime).filter(f => f > 0);
-    const downDownTimes = capturedKeys.map(k => k.downDownTime).filter(d => d > 0);
-    const upUpTimes = capturedKeys.map(k => k.upUpTime).filter(u => u > 0);
-
-    const dwellStats = calculateStats(dwellTimes);
-    const flightStats = calculateStats(flightTimes);
-    const downDownStats = calculateStats(downDownTimes);
-    const upUpStats = calculateStats(upUpTimes);
-
-    const overlapCount = capturedKeys.filter(k => k.isOverlap).length;
-    const overlapRatio = capturedKeys.length > 0 ? Math.round((overlapCount / capturedKeys.length) * 1000) / 1000 : 0;
-
-    // Active typing speed (characters per second and effective WPM)
-    // Filter out thinking gaps (>650ms) so fast bursts aren't hidden inside longer 2.5s windows
-    let typingSpeedCps = 0;
-    const activeIntervals = capturedKeys
-      .map(k => (k.downDownTime > 0 && k.downDownTime <= 650 ? k.downDownTime : (k.dwellTime + (k.flightTime > 0 && k.flightTime <= 650 ? k.flightTime : 0))))
-      .filter(v => v >= 20 && v <= 900);
-    if (activeIntervals.length >= 2) {
-      const meanIntervalMs = activeIntervals.reduce((a, b) => a + b, 0) / activeIntervals.length;
-      typingSpeedCps = Math.round((1000.0 / Math.max(35, meanIntervalMs)) * 100) / 100;
-    } else if (capturedKeys.length >= 2) {
-      const spanMs = Math.max(80, capturedKeys[capturedKeys.length - 1].upTime - capturedKeys[0].downTime);
-      if (spanMs < 15000) {
-        typingSpeedCps = Math.round((capturedKeys.length / (spanMs / 1000)) * 100) / 100;
-      }
-    }
-    const typingSpeedWpm = Math.round(typingSpeedCps * 12); // ~5 chars per word * 60s = *12
-    const backspaceRatio = capturedKeys.length > 0
-      ? Math.round((capturedBackspaces / capturedKeys.length) * 1000) / 1000
-      : 0;
-
-    // 2. Spatial-Temporal Keyboard Distance & Hand Alternation Vector
-    const spatialPairs = capturedKeys.filter(k => k.keyDistance !== null && k.downDownTime > 0);
-    const distArr = spatialPairs.map(k => k.keyDistance);
-    const ddSpatialArr = spatialPairs.map(k => k.downDownTime);
-    const distStats = calculateStats(distArr);
-
-    const distanceTimeRatios = spatialPairs.map(k => k.downDownTime / (1.0 + k.keyDistance));
-    const distTimeStats = calculateStats(distanceTimeRatios);
-    const spatialSpeedCorrelation = pearsonCorrelation(distArr, ddSpatialArr);
-
-    const crossHandPairs = spatialPairs.filter(k => k.isCrossHand === true);
-    const sameHandPairs = spatialPairs.filter(k => k.isCrossHand === false);
-    const crossHandRatio = spatialPairs.length > 0
-      ? Math.round((crossHandPairs.length / spatialPairs.length) * 1000) / 1000
-      : 0.5;
-
-    const meanCrossFlight = crossHandPairs.length > 0
-      ? crossHandPairs.reduce((a, b) => a + b.downDownTime, 0) / crossHandPairs.length
-      : 0;
-    const meanSameFlight = sameHandPairs.length > 0
-      ? sameHandPairs.reduce((a, b) => a + b.downDownTime, 0) / sameHandPairs.length
-      : 0;
-    const crossHandSpeedup = (meanCrossFlight > 10 && meanSameFlight > 10)
-      ? Math.round((meanSameFlight / meanCrossFlight) * 100) / 100
-      : 1.0;
-
-    // 3. Click & Response Stats
-    const clickDwells = capturedClicks.map(c => c.dwell);
-    const hoverPauses = capturedClicks.map(c => c.hoverPause).filter(h => h > 0);
-    const clickStats = calculateStats(clickDwells);
-    const hoverStats = calculateStats(hoverPauses);
-    const responseStats = calculateStats(capturedResponseTimes);
-
-    // 4. Cursor Movement Kinematics: Human Hand Micro-Jitter vs. Bot Straight Segments & Sharp Turns
+  /** Computes multi-scale cursor kinematics shared by real-time HUD updates and periodic risk flushes. */
+  _computeMouseKinematics(capturedMouse) {
     let totalDist = 0;
     const velocities = [];
     const accelerations = [];
@@ -663,7 +593,7 @@ export class CyberAuthSDK {
       const dy = pt.y - prev.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
 
-      if (dist >= 3.0 && dist < 2500) {
+      if (dist >= 2.0 && dist < 2500) {
         spatialPts.push(pt);
         totalDist += dist;
         const v = dist / dt;
@@ -726,15 +656,12 @@ export class CyberAuthSDK {
         const cosCorner = Math.max(-1, Math.min(1, (vx1 * vx2 + vy1 * vy2) / (len1 * len2)));
         const turnAngle = Math.acos(cosCorner);
         const speedRatio = Math.max(v1, v2) / Math.max(0.05, Math.min(v1, v2));
-        // Synthetic piecewise polyline bots hold relatively uniform speed through crisp geometric corners
         if (turnAngle >= 0.68 && dt2 < 260 && speedRatio < 2.2) {
           sharpTurnCount += 1;
         }
       }
     }
 
-    // Perpendicular lateral tremor/jitter & segment linearity measured across adaptive >=24px chords
-    // (short 6px integer CSS-pixel windows yield ~0px sagitta even for curved human trackpad paths)
     const nonCornerPerpDists = [];
     const segmentCosines = [];
     for (let i = 1; i < spatialPts.length - 1; i++) {
@@ -796,6 +723,115 @@ export class CyberAuthSDK {
     }
     const curvature = straightness > 0.05 ? Math.round((1.0 / straightness) * 100) / 100 : 1.0;
 
+    return {
+      mousePointCount: spatialPts.length,
+      mouseTotalDistance: Math.round(totalDist),
+      mouseAvgVelocity: velStats.mean,
+      mouseMaxVelocity: velStats.max || 0,
+      mouseVelocityCV,
+      mouseStraightness: Math.round(straightness * 100) / 100,
+      mouseCurvature: curvature,
+      mouseLateralJitter,
+      mouseSegmentLinearity,
+      mouseSharpTurns: sharpTurnCount,
+      mouseAcceleration: accelStats.max || 0,
+      mousePauseCount: pauseCount,
+      mouseDirectionChanges: directionChanges,
+      mouseJitter: velStats.std
+    };
+  }
+
+  async flush() {
+    if (this.isFlushing || this.isPaused) return;
+    if (this.keystrokes.length === 0 && this.mousePoints.length < 2 && this.clicks.length === 0) return;
+
+    this.isFlushing = true;
+    const capturedKeys = [...this.keystrokes];
+    const capturedMouse = [...this.mousePoints];
+    const capturedClicks = [...this.clicks];
+    const capturedResponseTimes = [...this.responseTimes];
+    const capturedBackspaces = this.backspaceCount;
+    const capturedPastes = this.pasteCount;
+    const capturedFocusSwitches = this.focusSwitchCount;
+
+    this.keystrokes = [];
+    this.mousePoints = [];
+    this.clicks = [];
+    this.responseTimes = [];
+    this.backspaceCount = 0;
+    this.pasteCount = 0;
+
+    // 1. Keystroke Timing Vector (DU, UD, DD, UU, Rollover, Speed)
+    const dwellTimes = capturedKeys.map(k => k.dwellTime).filter(d => d > 0);
+    const flightTimes = capturedKeys.map(k => k.flightTime).filter(f => f > 0);
+    const downDownTimes = capturedKeys.map(k => k.downDownTime).filter(d => d > 0);
+    const upUpTimes = capturedKeys.map(k => k.upUpTime).filter(u => u > 0);
+
+    const dwellStats = calculateStats(dwellTimes);
+    const flightStats = calculateStats(flightTimes);
+    const downDownStats = calculateStats(downDownTimes);
+    const upUpStats = calculateStats(upUpTimes);
+
+    const overlapCount = capturedKeys.filter(k => k.isOverlap).length;
+    const overlapRatio = capturedKeys.length > 0 ? Math.round((overlapCount / capturedKeys.length) * 1000) / 1000 : 0;
+
+    // Active typing speed (characters per second, chars/min, and WPM at 5 chars/word)
+    // Filter out long reading gaps (>850ms) so both slow (~480ms DD) and fast typists are measured accurately
+    let typingSpeedCps = 0;
+    const activeIntervals = capturedKeys
+      .map(k => (k.downDownTime > 0 && k.downDownTime <= 850 ? k.downDownTime : (k.dwellTime + (k.flightTime > 0 && k.flightTime <= 850 ? k.flightTime : 0))))
+      .filter(v => v >= 20 && v <= 950);
+    if (activeIntervals.length >= 2) {
+      const meanIntervalMs = activeIntervals.reduce((a, b) => a + b, 0) / activeIntervals.length;
+      typingSpeedCps = Math.round((1000.0 / Math.max(35, meanIntervalMs)) * 100) / 100;
+    } else if (capturedKeys.length >= 2) {
+      const spanMs = Math.max(80, capturedKeys[capturedKeys.length - 1].upTime - capturedKeys[0].downTime);
+      if (spanMs < 15000) {
+        typingSpeedCps = Math.round((capturedKeys.length / (spanMs / 1000)) * 100) / 100;
+      }
+    }
+    const typingSpeedCpm = Math.round(typingSpeedCps * 60);
+    const typingSpeedWpm = Math.round(typingSpeedCpm / 5); // 25 WPM * 5 = 125 chars/min
+    const backspaceRatio = capturedKeys.length > 0
+      ? Math.round((capturedBackspaces / capturedKeys.length) * 1000) / 1000
+      : 0;
+
+    // 2. Spatial-Temporal Keyboard Distance & Hand Alternation Vector
+    const spatialPairs = capturedKeys.filter(k => k.keyDistance !== null && k.downDownTime > 0);
+    const distArr = spatialPairs.map(k => k.keyDistance);
+    const ddSpatialArr = spatialPairs.map(k => k.downDownTime);
+    const distStats = calculateStats(distArr);
+
+    const distanceTimeRatios = spatialPairs.map(k => k.downDownTime / (1.0 + k.keyDistance));
+    const distTimeStats = calculateStats(distanceTimeRatios);
+    const spatialSpeedCorrelation = pearsonCorrelation(distArr, ddSpatialArr);
+
+    const crossHandPairs = spatialPairs.filter(k => k.isCrossHand === true);
+    const sameHandPairs = spatialPairs.filter(k => k.isCrossHand === false);
+    const crossHandRatio = spatialPairs.length > 0
+      ? Math.round((crossHandPairs.length / spatialPairs.length) * 1000) / 1000
+      : 0.5;
+
+    const meanCrossFlight = crossHandPairs.length > 0
+      ? crossHandPairs.reduce((a, b) => a + b.downDownTime, 0) / crossHandPairs.length
+      : 0;
+    const meanSameFlight = sameHandPairs.length > 0
+      ? sameHandPairs.reduce((a, b) => a + b.downDownTime, 0) / sameHandPairs.length
+      : 0;
+    const crossHandSpeedup = (meanCrossFlight > 10 && meanSameFlight > 10)
+      ? Math.round((meanSameFlight / meanCrossFlight) * 100) / 100
+      : 1.0;
+
+    // 3. Click & Response Stats
+    const clickDwells = capturedClicks.map(c => c.dwell);
+    const hoverPauses = capturedClicks.map(c => c.hoverPause).filter(h => h > 0);
+    const clickStats = calculateStats(clickDwells);
+    const hoverStats = calculateStats(hoverPauses);
+    const responseStats = calculateStats(capturedResponseTimes);
+
+    // 4. Cursor Movement Kinematics: Human Hand Micro-Jitter vs. Bot Straight Segments & Sharp Turns
+    const mouseStats = this._computeMouseKinematics(capturedMouse);
+
     const contextMeta = (typeof this.getContextMetadata === 'function') ? (this.getContextMetadata() || {}) : {};
 
     const payload = {
@@ -814,6 +850,7 @@ export class CyberAuthSDK {
         upUpStd: upUpStats.std,
         overlapRatio,
         typingSpeedCps,
+        typingSpeedCpm,
         typingSpeedWpm,
         backspaceRatio,
         // Spatial-temporal keyboard movement vector
@@ -832,20 +869,7 @@ export class CyberAuthSDK {
         responseTimeMs: responseStats.mean > 0 ? Math.round(responseStats.mean) : (capturedClicks.length > 0 || capturedKeys.length > 0 ? 320 : 0),
         responseTimeStd: responseStats.std,
         // Cursor movement kinematics (human micro-jitter vs straight bot segments & sharp turns)
-        mousePointCount: spatialPts.length,
-        mouseTotalDistance: Math.round(totalDist),
-        mouseAvgVelocity: velStats.mean,
-        mouseMaxVelocity: velStats.max || 0,
-        mouseVelocityCV,
-        mouseStraightness: Math.round(straightness * 100) / 100,
-        mouseCurvature: curvature,
-        mouseLateralJitter,
-        mouseSegmentLinearity,
-        mouseSharpTurns: sharpTurnCount,
-        mouseAcceleration: accelStats.max || 0,
-        mousePauseCount: pauseCount,
-        mouseDirectionChanges: directionChanges,
-        mouseJitter: velStats.std,
+        ...mouseStats,
         // Fraud & session posture context signals
         pasteDetected: capturedPastes > 0,
         pasteCount: capturedPastes,

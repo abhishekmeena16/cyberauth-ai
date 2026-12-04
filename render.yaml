@@ -1,0 +1,34 @@
+# Render Blueprint — Deploys both Python ML Risk Engine and Node Core API + WebSocket Gateway
+# Deploy on Render via: New -> Blueprint -> Connect this GitHub repository
+
+services:
+  - type: web
+    name: cyberauth-risk-engine
+    runtime: python
+    plan: free
+    rootDir: services/risk-engine
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+
+  - type: web
+    name: cyberauth-core-api
+    runtime: node
+    plan: free
+    rootDir: services/core-api
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: ML_REQUEST_TIMEOUT_MS
+        value: 20000
+      - key: ML_ENGINE_URL
+        fromService:
+          type: web
+          name: cyberauth-risk-engine
+          property: hostport

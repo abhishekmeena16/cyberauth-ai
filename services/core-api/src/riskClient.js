@@ -6,7 +6,16 @@
 
 import axios from 'axios';
 
-const ML_ENGINE_URL = process.env.ML_ENGINE_URL || 'http://127.0.0.1:8000';
+/** Normalizes full URLs or scheme-less host:port pairs (e.g. Render internal hostport). */
+function resolveMlEngineUrl() {
+  const raw = String(process.env.ML_ENGINE_URL || process.env.RISK_ENGINE_URL || 'http://127.0.0.1:8000')
+    .trim()
+    .replace(/\/+$/, '');
+  return /^https?:\/\//i.test(raw) ? raw : `http://${raw}`;
+}
+
+const ML_ENGINE_URL = resolveMlEngineUrl();
+const ML_TIMEOUT_MS = Number(process.env.ML_REQUEST_TIMEOUT_MS) || 6000;
 
 const optNum = (val) => (val !== null && val !== undefined && Number.isFinite(Number(val))) ? Number(val) : null;
 const posNum = (val) => (val !== null && val !== undefined && Number.isFinite(Number(val)) && Number(val) > 0) ? Number(val) : null;
@@ -25,6 +34,7 @@ export function serializeTelemetryMetrics(m) {
     upUpStd: optNum(m.upUpStd),
     overlapRatio: optNum(m.overlapRatio),
     typingSpeedCps: optNum(m.typingSpeedCps),
+    typingSpeedCpm: optNum(m.typingSpeedCpm),
     typingSpeedWpm: optNum(m.typingSpeedWpm),
     backspaceRatio: optNum(m.backspaceRatio),
     // Spatial keyboard pattern & distance-time
@@ -74,7 +84,7 @@ export async function scoreSessionWindow({ userId, sessionId, metrics }) {
       sessionId: String(sessionId || 'unknown'),
       clientTimestamp: Date.now(),
       metrics: serializeTelemetryMetrics(metrics || {})
-    }, { timeout: 3500 });
+    }, { timeout: ML_TIMEOUT_MS });
 
     return res.data;
   } catch (err) {
@@ -101,7 +111,7 @@ export async function scorePinBehavior({ userId, sessionId, pinMetrics, enrollOn
       sessionId: String(sessionId || 'unknown'),
       pinMetrics: pinMetrics || {},
       enrollOnMatch: Boolean(enrollOnMatch)
-    }, { timeout: 3000 });
+    }, { timeout: ML_TIMEOUT_MS });
     return res.data;
   } catch (err) {
     console.warn('[RiskClient] PIN behavior scoring fallback:', err.message);
@@ -111,7 +121,7 @@ export async function scorePinBehavior({ userId, sessionId, pinMetrics, enrollOn
 
 export async function fetchBenchmarkMetrics() {
   try {
-    const res = await axios.get(`${ML_ENGINE_URL}/api/v1/metrics/roc-eer`, { timeout: 3000 });
+    const res = await axios.get(`${ML_ENGINE_URL}/api/v1/metrics/roc-eer`, { timeout: ML_TIMEOUT_MS });
     return res.data;
   } catch (err) {
     return {
@@ -129,7 +139,7 @@ export async function simulateImpostorAttack({ targetUserId, impostorType }) {
   const res = await axios.post(`${ML_ENGINE_URL}/api/v1/simulate/impostor`, {
     targetUserId: String(targetUserId || 'usr_alice_101'),
     impostorType: String(impostorType || 'fast_typist')
-  }, { timeout: 3000 });
+  }, { timeout: ML_TIMEOUT_MS });
   return res.data;
 }
 
@@ -139,8 +149,20 @@ export async function enrollUserProfile({ userId, samples, pinSamples = null, re
     samples,
     pinSamples,
     resetExisting
-  }, { timeout: 4000 });
+  }, { timeout: ML_TIMEOUT_MS });
   return res.data;
+}
+
+export async function resetMlUserProfile(userId = null) {
+  try {
+    const res = await axios.post(`${ML_ENGINE_URL}/api/v1/reset-profile`, {
+      userId: userId ? String(userId) : null
+    }, { timeout: ML_TIMEOUT_MS });
+    return res.data;
+  } catch (err) {
+    console.warn('[RiskClient] Profile reset warning:', err.message);
+    return { status: 'fallback_reset', userId };
+  }
 }
 
 export async function scorePaymentTransaction({
@@ -167,7 +189,7 @@ export async function scorePaymentTransaction({
       metrics: serializeTelemetryMetrics(metrics),
       pinMetrics: pinMetrics || null,
       recentTransfers: Array.isArray(recentTransfers) ? recentTransfers : []
-    }, { timeout: 3500 });
+    }, { timeout: ML_TIMEOUT_MS });
 
     return res.data;
   } catch (err) {

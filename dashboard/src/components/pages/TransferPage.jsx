@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { getThemeClasses } from '../../utils/themeStyles.js';
 import { evaluatePaymentRisk } from '../../services/api.js';
-import { PinBiometricTracker } from '../../sdk/cyberauth.js';
+import { PinBiometricTracker, classifyTypistSpeedBand } from '../../sdk/cyberauth.js';
 
 export default function TransferPage({
   user,
@@ -612,21 +612,31 @@ export default function TransferPage({
 
               <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
                 <span className="text-[9.5px] text-slate-400 block mb-0.5">TYPING SPEED</span>
-                <span className="text-xs font-bold text-cyan-400">
-                  {liveTelemetry?.typingSpeedCps ? `${Number(liveTelemetry.typingSpeedCps).toFixed(1)} cps` : 'Calibrating'}
-                </span>
-                <span className="text-[9px] text-slate-500 block truncate">
-                  {liveTelemetry?.typingSpeedWpm ? `${liveTelemetry.typingSpeedWpm} WPM` : 'Adaptive WPM'} • Err: {((liveTelemetry?.backspaceRatio || 0) * 100).toFixed(0)}%
-                </span>
+                {(() => {
+                  const cps = Number(liveTelemetry?.typingSpeedCps || 0);
+                  const cpm = liveTelemetry?.typingSpeedCpm || Math.round(cps * 60);
+                  const wpm = liveTelemetry?.typingSpeedWpm || Math.round(cpm / 5);
+                  const band = classifyTypistSpeedBand(cpm);
+                  return (
+                    <>
+                      <span className="text-xs font-bold text-cyan-400">
+                        {cpm > 0 ? `${cpm} chars/min` : 'Calibrating'}
+                      </span>
+                      <span className="text-[9px] text-slate-500 block truncate">
+                        {cpm > 0 ? `${band.label} (${wpm} WPM • ${cps.toFixed(1)} cps)` : 'Slow ~125 · Bal 240–280 · Fast 280–400'}
+                      </span>
+                    </>
+                  );
+                })()}
               </div>
 
               <div className="p-2.5 rounded-lg bg-slate-900/80 border border-slate-800">
                 <span className="text-[9.5px] text-slate-400 block mb-0.5">CURSOR KINEMATICS</span>
                 <span className="text-xs font-bold text-cyan-400">
-                  {liveTelemetry?.mouseVelocity ? `${liveTelemetry.mouseVelocity.toFixed(2)} px/ms` : '0.00'}
+                  {liveTelemetry?.mouseVelocity ? `${liveTelemetry.mouseVelocity.toFixed(2)} px/ms` : 'Tracking Ready'}
                 </span>
                 <span className="text-[9px] text-slate-500 block truncate">
-                  Jitter: {liveTelemetry?.mouseLateralJitter ? `${Number(liveTelemetry.mouseLateralJitter).toFixed(2)}px` : '—'} • Turns: {liveTelemetry?.mouseSharpTurns || 0}
+                  {liveTelemetry?.mouseTotalDistance ? `${liveTelemetry.mouseTotalDistance}px • ` : ''}Jitter: {liveTelemetry?.mouseLateralJitter ? `${Number(liveTelemetry.mouseLateralJitter).toFixed(2)}px` : '—'} • Turns: {liveTelemetry?.mouseSharpTurns || 0}
                 </span>
               </div>
 

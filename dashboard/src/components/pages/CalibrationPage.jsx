@@ -13,8 +13,8 @@ import {
   KeyRound
 } from 'lucide-react';
 import { getThemeClasses } from '../../utils/themeStyles.js';
-import { enrollUser } from '../../services/api.js';
-import { computeKeyPairDistance, PinBiometricTracker } from '../../sdk/cyberauth.js';
+import { enrollUser, resetUserProfiles } from '../../services/api.js';
+import { computeKeyPairDistance, PinBiometricTracker, classifyTypistSpeedBand } from '../../sdk/cyberauth.js';
 
 export default function CalibrationPage({
   user,
@@ -123,8 +123,15 @@ export default function CalibrationPage({
           const avgDR = newRatios.length > 0
             ? Math.round(newRatios.reduce((a, b) => a + b, 0) / newRatios.length)
             : 0;
-          const spanSec = firstKeyDownRef.current ? Math.max(0.2, (now - firstKeyDownRef.current) / 1000) : 1;
-          const cps = Math.round((newDwells.length / spanSec) * 10) / 10;
+          const activeDDs = newDDs.filter(v => v >= 20 && v <= 850);
+          let cps = 0;
+          if (activeDDs.length >= 2) {
+            const meanDD = activeDDs.reduce((a, b) => a + b, 0) / activeDDs.length;
+            cps = Math.round((1000.0 / Math.max(35, meanDD)) * 100) / 100;
+          } else {
+            const spanSec = firstKeyDownRef.current ? Math.max(0.2, (now - firstKeyDownRef.current) / 1000) : 1;
+            cps = Math.round((newDwells.length / spanSec) * 100) / 100;
+          }
 
           return {
             dwells: newDwells,
@@ -234,9 +241,11 @@ export default function CalibrationPage({
         resetExisting: true
       });
 
+      const enrolledCpm = Math.round(cps * 60);
+      const enrolledBand = classifyTypistSpeedBand(enrolledCpm);
       setFeedback({
         type: 'success',
-        message: `21D Vector AI Model trained for ${user.name} (Dwell: ${dMean}ms, Next-Key Flight: ${fMean}ms, Distance Efficiency: ${dtrMean}ms/u${finalPinSamples.length > 0 ? `, + ${finalPinSamples.length} PIN rhythm sample(s)` : ''}).`
+        message: `21D Vector AI Model trained for ${user.name} (${enrolledBand.label}: ${enrolledCpm} chars/min / ${Math.round(enrolledCpm / 5)} WPM, Dwell: ${dMean}ms, Flight: ${fMean}ms, Dist: ${dtrMean}ms/u${finalPinSamples.length > 0 ? `, + ${finalPinSamples.length} PIN rhythm sample(s)` : ''}).`
       });
 
       handleReset();
@@ -247,6 +256,29 @@ export default function CalibrationPage({
       setFeedback({
         type: 'danger',
         message: err.message || 'Failed to calibrate behavioral baseline.'
+      });
+    } finally {
+      setIsEnrolling(false);
+    }
+  };
+
+  const handleResetProfile = async () => {
+    setIsEnrolling(true);
+    setFeedback(null);
+    try {
+      const res = await resetUserProfiles(user.id);
+      handleReset();
+      setFeedback({
+        type: 'success',
+        message: `Typist profile for ${user.name} reset cleanly to Adaptive / Learning (Slow ~125 CPM · Balanced 240–280 CPM · Fast 280–400 CPM).`
+      });
+      if (onUserUpdate && res?.user) {
+        onUserUpdate(res.user);
+      }
+    } catch (err) {
+      setFeedback({
+        type: 'danger',
+        message: err.message || 'Failed to reset profile.'
       });
     } finally {
       setIsEnrolling(false);
@@ -273,14 +305,25 @@ export default function CalibrationPage({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleReset}
-          className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${t.card} hover:bg-slate-50 transition flex items-center gap-1.5 cursor-pointer`}
-        >
-          <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
-          <span>Reset Studio</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleResetProfile}
+            disabled={isEnrolling}
+            className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 border border-amber-500/30 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Reset Profile</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${t.card} hover:bg-slate-50 transition flex items-center gap-1.5 cursor-pointer`}
+          >
+            <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+            <span>Reset Studio</span>
+          </button>
+        </div>
       </div>
 
       {/* Feedback Banner */}
@@ -333,11 +376,16 @@ export default function CalibrationPage({
               <span className="text-[11px] font-mono text-slate-400">DU / UD / DD / QWERTY Distance</span>
             </div>
 
-            <div className={`p-3.5 rounded-xl mb-4 ${t.innerCard}`}>
-              <span className="text-[10px] font-mono text-slate-400 block mb-1">SAMPLE TARGET PHRASE:</span>
+            <div className={`p-3.5 rounded-xl mb-4 ${t.innerCard} space-y-2`}>
+              <span className="text-[10px] font-mono text-slate-400 block">SAMPLE TARGET PHRASE:</span>
               <p className={`text-xs font-medium font-sans italic ${t.bodyText}`}>
                 "{TARGET_PHRASE}"
               </p>
+              <div className="flex flex-wrap gap-1.5 pt-1 text-[10px] font-mono">
+                <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-500 border border-amber-500/20">Slow: 25 WPM × 5 = 125 chars/min</span>
+                <span className="px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-500 border border-cyan-500/20">Balanced: 240–280 chars/min</span>
+                <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">Fast: 280–400 chars/min</span>
+              </div>
             </div>
 
             <div>
@@ -465,12 +513,21 @@ export default function CalibrationPage({
 
               <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
                 <span className="text-[10px] text-slate-400 block">TYPING SPEED</span>
-                <span className="text-base font-bold text-cyan-400">
-                  {trainingMetrics.typingSpeedCps ? `${trainingMetrics.typingSpeedCps} cps` : '—'}
-                </span>
-                <span className="text-[9px] text-slate-500 block mt-0.5">
-                  {trainingMetrics.typingSpeedCps ? `~${Math.round(trainingMetrics.typingSpeedCps * 12)} WPM` : 'Chars / sec'}
-                </span>
+                {(() => {
+                  const cpm = trainingMetrics.typingSpeedCps ? Math.round(trainingMetrics.typingSpeedCps * 60) : 0;
+                  const wpm = Math.round(cpm / 5);
+                  const band = classifyTypistSpeedBand(cpm);
+                  return (
+                    <>
+                      <span className="text-base font-bold text-cyan-400">
+                        {cpm ? `${cpm} chars/min` : '—'}
+                      </span>
+                      <span className="text-[9px] text-slate-500 block mt-0.5 truncate">
+                        {cpm ? `${band.label} (${wpm} WPM • ${trainingMetrics.typingSpeedCps} cps)` : 'Slow ~125 · Bal 240–280 · Fast 280–400'}
+                      </span>
+                    </>
+                  );
+                })()}
               </div>
 
               <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">

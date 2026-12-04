@@ -51,6 +51,7 @@ import ThemeToggle from './components/ThemeToggle.jsx';
 
 // Services & SDK
 import { CyberAuthSDK } from './sdk/cyberauth.js';
+import { BEHAVIOR_EVENT_ENDPOINT, getWsRiskFeedUrl } from './config/endpoints.js';
 import { 
   getUsers, 
   loginUser, 
@@ -75,9 +76,9 @@ function getUserCadenceTag(u) {
   if (!u) return '';
   if (!u.enrolled) return 'Adaptive / Learning';
   if (u.cadenceProfile) {
-    if (u.cadenceProfile.includes('Rapid Fluent')) return 'Rapid Fluent Typist';
-    if (u.cadenceProfile.includes('Deliberate')) return 'Deliberate Typist';
-    if (u.cadenceProfile.includes('Balanced')) return 'Balanced Typist';
+    if (u.cadenceProfile.includes('Fast Typist') || u.cadenceProfile.includes('Rapid Fluent')) return 'Fast Typist (280–400 CPM)';
+    if (u.cadenceProfile.includes('Slow Typist') || u.cadenceProfile.includes('Deliberate')) return 'Slow Typist (~125 CPM)';
+    if (u.cadenceProfile.includes('Balanced')) return 'Balanced Typist (240–280 CPM)';
     const tag = u.cadenceProfile.split('•')[0].replace('Learned Profile:', '').trim();
     if (tag) return tag;
   }
@@ -155,6 +156,7 @@ export default function App() {
     upUpMean: 0,
     overlapRatio: 0,
     typingSpeedCps: 0,
+    typingSpeedCpm: 0,
     typingSpeedWpm: 0,
     backspaceRatio: 0,
     keyDistanceMean: 0,
@@ -177,6 +179,7 @@ export default function App() {
   });
 
   const sdkRef = useRef(null);
+  const currentSessionIdRef = useRef(null);
   const [navTrail, setNavTrail] = useState(() => {
     const savedPage = readSavedStorage(STORAGE_KEYS.ACTIVE_PAGE, 'overview');
     const validPage = VALID_PAGES.has(savedPage) ? savedPage : 'overview';
@@ -236,6 +239,7 @@ export default function App() {
   }, [viewMode, activePage, theme]);
 
   useEffect(() => {
+    currentSessionIdRef.current = currentSession?.sessionId || null;
     try {
       if (currentUser?.id) window.localStorage.setItem(STORAGE_KEYS.USER_ID, currentUser.id);
       if (currentSession?.sessionId) window.localStorage.setItem(STORAGE_KEYS.SESSION_ID, currentSession.sessionId);
@@ -243,6 +247,20 @@ export default function App() {
       // Ignore storage access errors in restricted modes
     }
   }, [currentUser?.id, currentSession?.sessionId]);
+
+  const dedupeSmsList = (list) => {
+    const seen = new Set();
+    return (list || []).filter((s) => {
+      if (!s || !s.id || seen.has(s.id)) return false;
+      seen.add(s.id);
+      return true;
+    }).slice(0, 30);
+  };
+
+  const prependSmsAlert = (prev, alert) => {
+    if (!alert || !alert.id) return prev || [];
+    return [alert, ...(prev || []).filter(s => s && s.id !== alert.id)].slice(0, 30);
+  };
 
   // Initialize System & Restore Active User / Session
   useEffect(() => {
@@ -259,7 +277,7 @@ export default function App() {
         setSessions((sList || []).filter(Boolean));
         setAuditLogs(aLogs || []);
         if (Array.isArray(smsList)) {
-          setSmsNotifications(smsList);
+          setSmsNotifications(dedupeSmsList(smsList));
         }
 
         if (userList && userList.length > 0) {
@@ -275,11 +293,13 @@ export default function App() {
           );
 
           if (restoredSession) {
+            currentSessionIdRef.current = restoredSession.sessionId;
             setCurrentSession(restoredSession);
             setSelectedSocSessionId(restoredSession.sessionId);
           } else {
             const authRes = await loginUser(targetUser.id);
             if (authRes?.session) {
+              currentSessionIdRef.current = authRes.session.sessionId;
               setCurrentSession(authRes.session);
               setSelectedSocSessionId(authRes.session.sessionId);
             }
@@ -307,8 +327,7 @@ export default function App() {
     let reconnectTimeout = null;
 
     function connect() {
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws/risk-feed`;
+      const wsUrl = getWsRiskFeedUrl();
       ws = new WebSocket(wsUrl);
 
       ws.onopen = () => setIsWsConnected(true);
@@ -326,10 +345,10 @@ export default function App() {
             setSessions((data.sessions || []).filter(Boolean));
             setAuditLogs(data.auditLogs || []);
             if (Array.isArray(data.smsNotifications)) {
-              setSmsNotifications(data.smsNotifications);
+              setSmsNotifications(dedupeSmsList(data.smsNotifications));
             }
           } else if (data.type === 'SMS_ALERT_SENT' && data.smsAlert) {
-            setSmsNotifications((prev) => [data.smsAlert, ...(prev || []).filter(s => s.id !== data.smsAlert.id)].slice(0, 30));
+            setSmsNotifications((prev) => prependSmsAlert(prev, data.smsAlert));
           } else if (data.type === 'TELEMETRY_UPDATE' || data.type === 'ATTACK_SIMULATED') {
             if (data.session) {
               setSessions((prev) => {
@@ -395,7 +414,7 @@ export default function App() {
     if (!currentSession || !currentUser || viewMode !== 'app') return;
 
     const sdk = new CyberAuthSDK({
-      endpoint: '/api/v1/behavior/event',
+      endpoint: BEHAVIOR_EVENT_ENDPOINT,
       userId: currentUser.id,
       sessionId: currentSession.sessionId,
       flushInterval: 2500,
@@ -409,39 +428,64 @@ export default function App() {
           rapidExfiltration: isDirectTransferJump
         };
       },
+      onMouseLive: (mouseMetrics) => {
+        if (!mouseMetrics) return;
+        setLiveTelemetry((prev) => ({
+          ...prev,
+          mouseVelocity: mouseMetrics.mouseAvgVelocity || prev.mouseVelocity || 0,
+          mouseLateralJitter: mouseMetrics.mouseLateralJitter ?? prev.mouseLateralJitter ?? 0,
+          mouseSharpTurns: mouseMetrics.mouseSharpTurns ?? 0,
+          mouseSegmentLinearity: mouseMetrics.mouseSegmentLinearity ?? prev.mouseSegmentLinearity ?? 0.9,
+          mouseVelocityCV: mouseMetrics.mouseVelocityCV ?? prev.mouseVelocityCV ?? 0,
+          mouseCurvature: mouseMetrics.mouseCurvature || prev.mouseCurvature || 1.0,
+          mouseAcceleration: mouseMetrics.mouseAcceleration || prev.mouseAcceleration || 0,
+          mousePauseCount: mouseMetrics.mousePauseCount ?? prev.mousePauseCount ?? 0,
+          mouseDirectionChanges: mouseMetrics.mouseDirectionChanges ?? prev.mouseDirectionChanges ?? 0,
+          mousePointCount: mouseMetrics.mousePointCount || prev.mousePointCount || 0,
+          mouseTotalDistance: mouseMetrics.mouseTotalDistance || prev.mouseTotalDistance || 0
+        }));
+      },
       onTelemetry: (payload) => {
-        setLiveTelemetry({
-          keystrokeCount: payload.metrics.keystrokeCount || 0,
-          dwellTimeMean: payload.metrics.dwellTimeMean || 0,
-          flightTimeMean: payload.metrics.flightTimeMean || 0,
-          downDownMean: payload.metrics.downDownMean || 0,
-          upUpMean: payload.metrics.upUpMean || 0,
-          overlapRatio: payload.metrics.overlapRatio || 0,
-          typingSpeedCps: payload.metrics.typingSpeedCps || 0,
-          typingSpeedWpm: payload.metrics.typingSpeedWpm || 0,
-          backspaceRatio: payload.metrics.backspaceRatio || 0,
-          keyDistanceMean: payload.metrics.keyDistanceMean || 0,
-          distanceTimeRatio: payload.metrics.distanceTimeRatio || 0,
-          crossHandSpeedup: payload.metrics.crossHandSpeedup || 1.0,
-          mouseVelocity: payload.metrics.mouseAvgVelocity || 0,
-          mouseLateralJitter: payload.metrics.mouseLateralJitter ?? 0,
-          mouseSharpTurns: payload.metrics.mouseSharpTurns || 0,
-          mouseSegmentLinearity: payload.metrics.mouseSegmentLinearity ?? 0.9,
-          mouseVelocityCV: payload.metrics.mouseVelocityCV ?? 0,
-          clickCount: payload.metrics.clickCount || 0,
-          clickDwellMean: payload.metrics.clickDwellMean || 0,
-          clickDwellStd: payload.metrics.clickDwellStd || 0,
-          responseTimeMs: payload.metrics.responseTimeMs || 0,
-          responseTimeStd: payload.metrics.responseTimeStd || 0,
-          mouseCurvature: payload.metrics.mouseCurvature || 1.0,
-          mouseAcceleration: payload.metrics.mouseAcceleration || 0,
-          mousePauseCount: payload.metrics.mousePauseCount || 0,
-          mouseDirectionChanges: payload.metrics.mouseDirectionChanges || 0,
-          hoverPauseBeforeClickMs: payload.metrics.hoverPauseBeforeClickMs || 0,
-          pasteCount: payload.metrics.pasteCount || 0,
-          focusSwitchCount: payload.metrics.focusSwitchCount || 0,
+        const m = payload.metrics || {};
+        const hasKeys = (m.keystrokeCount || 0) > 0;
+        const hasMouse = (m.mousePointCount || 0) >= 2 || (m.mouseAvgVelocity || 0) > 0;
+        const hasClicks = (m.clickCount || 0) > 0;
+        setLiveTelemetry((prev) => ({
+          ...prev,
+          keystrokeCount: hasKeys ? m.keystrokeCount : prev.keystrokeCount,
+          dwellTimeMean: hasKeys ? (m.dwellTimeMean || 0) : prev.dwellTimeMean,
+          flightTimeMean: hasKeys ? (m.flightTimeMean || 0) : prev.flightTimeMean,
+          downDownMean: hasKeys ? (m.downDownMean || 0) : prev.downDownMean,
+          upUpMean: hasKeys ? (m.upUpMean || 0) : prev.upUpMean,
+          overlapRatio: hasKeys ? (m.overlapRatio || 0) : prev.overlapRatio,
+          typingSpeedCps: hasKeys ? (m.typingSpeedCps || 0) : prev.typingSpeedCps,
+          typingSpeedCpm: hasKeys ? (m.typingSpeedCpm || Math.round((m.typingSpeedCps || 0) * 60)) : (prev.typingSpeedCpm || 0),
+          typingSpeedWpm: hasKeys ? (m.typingSpeedWpm || 0) : prev.typingSpeedWpm,
+          backspaceRatio: hasKeys ? (m.backspaceRatio || 0) : prev.backspaceRatio,
+          keyDistanceMean: hasKeys ? (m.keyDistanceMean || 0) : prev.keyDistanceMean,
+          distanceTimeRatio: hasKeys ? (m.distanceTimeRatio || 0) : prev.distanceTimeRatio,
+          crossHandSpeedup: hasKeys ? (m.crossHandSpeedup || 1.0) : prev.crossHandSpeedup,
+          mouseVelocity: hasMouse ? (m.mouseAvgVelocity || 0) : prev.mouseVelocity,
+          mouseLateralJitter: hasMouse ? (m.mouseLateralJitter ?? 0) : prev.mouseLateralJitter,
+          mouseSharpTurns: hasMouse ? (m.mouseSharpTurns || 0) : prev.mouseSharpTurns,
+          mouseSegmentLinearity: hasMouse ? (m.mouseSegmentLinearity ?? 0.9) : prev.mouseSegmentLinearity,
+          mouseVelocityCV: hasMouse ? (m.mouseVelocityCV ?? 0) : prev.mouseVelocityCV,
+          mousePointCount: hasMouse ? (m.mousePointCount || 0) : (prev.mousePointCount || 0),
+          mouseTotalDistance: hasMouse ? (m.mouseTotalDistance || 0) : (prev.mouseTotalDistance || 0),
+          clickCount: hasClicks ? m.clickCount : prev.clickCount,
+          clickDwellMean: hasClicks ? (m.clickDwellMean || 0) : prev.clickDwellMean,
+          clickDwellStd: hasClicks ? (m.clickDwellStd || 0) : prev.clickDwellStd,
+          responseTimeMs: (m.responseTimeMs || 0) > 0 ? m.responseTimeMs : prev.responseTimeMs,
+          responseTimeStd: (m.responseTimeStd || 0) > 0 ? m.responseTimeStd : prev.responseTimeStd,
+          mouseCurvature: hasMouse ? (m.mouseCurvature || 1.0) : prev.mouseCurvature,
+          mouseAcceleration: hasMouse ? (m.mouseAcceleration || 0) : prev.mouseAcceleration,
+          mousePauseCount: hasMouse ? (m.mousePauseCount || 0) : prev.mousePauseCount,
+          mouseDirectionChanges: hasMouse ? (m.mouseDirectionChanges || 0) : prev.mouseDirectionChanges,
+          hoverPauseBeforeClickMs: hasClicks ? (m.hoverPauseBeforeClickMs || 0) : prev.hoverPauseBeforeClickMs,
+          pasteCount: m.pasteCount || 0,
+          focusSwitchCount: m.focusSwitchCount || 0,
           lastFlushTime: new Date().toLocaleTimeString()
-        });
+        }));
       }
     });
 
@@ -454,6 +498,7 @@ export default function App() {
 
   // Login handler from LoginPage
   const handleLoginSuccess = (user, session) => {
+    currentSessionIdRef.current = session.sessionId;
     setCurrentUser(user);
     setCurrentSession(session);
     setSelectedSocSessionId(session.sessionId);
@@ -464,6 +509,7 @@ export default function App() {
 
   // Logout handler clears persisted session view
   const handleLogout = () => {
+    currentSessionIdRef.current = null;
     try {
       window.localStorage.setItem(STORAGE_KEYS.VIEW_MODE, 'landing');
       window.localStorage.removeItem(STORAGE_KEYS.USER_ID);
@@ -482,9 +528,17 @@ export default function App() {
     if (!currentUser?.id) return;
     try {
       const authRes = await loginUser(currentUser.id);
-      if (authRes?.session) {
-        setCurrentSession(authRes.session);
-        setSelectedSocSessionId(authRes.session.sessionId);
+      const nextSess = authRes?.session;
+      if (nextSess) {
+        currentSessionIdRef.current = nextSess.sessionId;
+        try {
+          window.localStorage.setItem(STORAGE_KEYS.SESSION_ID, nextSess.sessionId);
+        } catch {
+          // Ignore storage access errors
+        }
+        setCurrentSession(nextSess);
+        setSelectedSocSessionId(nextSess.sessionId);
+        setSessions((prev) => [nextSess, ...(prev || []).filter(s => s && s.sessionId !== nextSess.sessionId)]);
       }
       setStepUpChallenge(null);
       setTransferFeedback({
@@ -492,7 +546,7 @@ export default function App() {
         title: 'Fresh Healthy Session Initialized',
         message: 'Session risk restored to LOW (Stage 1: PIN Only). Continuous behavioral monitoring is active.'
       });
-      refreshSessions();
+      refreshSessions(nextSess?.sessionId || null);
     } catch (err) {
       console.warn('Session reset failed:', err);
     }
@@ -510,19 +564,23 @@ export default function App() {
       setUsers(prev => (prev || []).map(u => u.id === authRes.user.id ? authRes.user : u));
     }
     if (authRes?.session) {
+      currentSessionIdRef.current = authRes.session.sessionId;
       setCurrentSession(authRes.session);
       setSelectedSocSessionId(authRes.session.sessionId);
     }
   };
 
-  const refreshSessions = async () => {
+  const refreshSessions = async (explicitSessionId = null) => {
     const sList = await getSessions();
     setSessions((sList || []).filter(Boolean));
     const aLogs = await getAuditLogs();
     setAuditLogs(aLogs || []);
-    if (currentSession) {
-      const updated = (sList || []).find(s => s.sessionId === currentSession.sessionId);
-      if (updated) setCurrentSession(updated);
+    const activeSid = explicitSessionId || currentSessionIdRef.current;
+    if (activeSid) {
+      const updated = (sList || []).find(s => s.sessionId === activeSid);
+      if (updated) {
+        setCurrentSession(prev => (prev?.sessionId === activeSid ? updated : prev));
+      }
     }
   };
 
@@ -612,7 +670,7 @@ export default function App() {
       } else if (err.payload?.decision === 'block') {
         // STAGE 3 (HIGH RISK): Block transaction & show SMS owner alert
         if (err.payload.smsNotification) {
-          setSmsNotifications(prev => [err.payload.smsNotification, ...(prev || [])].slice(0, 30));
+          setSmsNotifications(prev => prependSmsAlert(prev, err.payload.smsNotification));
         }
         setTransferFeedback({
           type: 'danger',
@@ -693,7 +751,7 @@ export default function App() {
       } else if (err.payload?.decision === 'block') {
         setStepUpChallenge(null);
         if (err.payload.smsNotification) {
-          setSmsNotifications(prev => [err.payload.smsNotification, ...(prev || [])].slice(0, 30));
+          setSmsNotifications(prev => prependSmsAlert(prev, err.payload.smsNotification));
         }
         setTransferFeedback({
           type: 'danger',
@@ -723,7 +781,7 @@ export default function App() {
       });
       refreshSessions();
       if (res.smsNotification) {
-        setSmsNotifications(prev => [res.smsNotification, ...(prev || [])].slice(0, 30));
+        setSmsNotifications(prev => prependSmsAlert(prev, res.smsNotification));
       }
       setTransferFeedback({
         type: res.evaluation.tier === 'high' ? 'danger' : 'warning',
@@ -801,11 +859,12 @@ export default function App() {
     try {
       const data = await loginWithOtp({ userId: loginSelectedUserId, otp: loginOtpInput });
       if (data?.session && data?.user) {
+        currentSessionIdRef.current = data.session.sessionId;
         setCurrentUser(data.user);
         setCurrentSession(data.session);
         setSelectedSocSessionId(data.session.sessionId);
         setLoginSuccessMsg(`Welcome, ${data.user.name}! Authenticated securely.`);
-        await refreshSessions();
+        await refreshSessions(data.session.sessionId);
         setTimeout(() => {
           setIsLoginModalOpen(false);
           setLoginSuccessMsg('');
@@ -836,6 +895,7 @@ export default function App() {
             try {
               const authRes = await loginUser(activeUser.id);
               if (authRes?.session) {
+                currentSessionIdRef.current = authRes.session.sessionId;
                 setCurrentSession(authRes.session);
                 setSelectedSocSessionId(authRes.session.sessionId);
               }
